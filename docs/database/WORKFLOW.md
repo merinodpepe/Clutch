@@ -53,7 +53,7 @@ Este documento es para las personas y para los Claude que trabajan en el repo. S
 
 Cada autoescuela tiene su propia base de datos (decisión de Pepe, 2026-11-28), sin `school_id`. Todas reciben exactamente las mismas migraciones, en el mismo orden:
 
-- Alta de una autoescuela nueva: crear su proyecto Supabase (UE), aplicar todas las migraciones (`supabase db push`), insertar su fila en `schools` y `school_settings`, y cargar precios y plantillas. Nada de esquema propio por cliente: la personalización va en `school_settings`, `price_items` y `message_templates`.
+- Alta de una autoescuela nueva: crear su proyecto Supabase (UE), aplicar todas las migraciones (`supabase db push`), insertar su fila en `school_profile` y `school_settings`, y cargar precios y plantillas. Nada de esquema propio por cliente: la personalización va en `school_settings`, `price_items` y `message_templates`.
 - Al publicar una migración nueva, se aplica a todas las instancias. Conviene una lista de instancias (sin claves) y un script o Action que las recorra, para que ninguna se quede atrás.
 
 ## 6. Qué NO se hace
