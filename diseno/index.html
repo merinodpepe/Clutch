@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clutch, plantillas de diseño</title>
+<meta name="description" content="Portada y guía de estilo de las plantillas HTML de Clutch, el software para autoescuelas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style id="clutch-base">
+/* === CLUTCH BASE START === */
+/*
+  Clases disponibles:
+  Texto:      .t-display .t-h1 .t-h2 .t-h3 .t-body .t-small .t-muted .t-faint .t-right .num
+  Layout:     .row .stack .scroll-x .sr-only .is-dense
+  Marca:      .logo .logo__mark .logo__word .avatar
+  Iconos:     .icon (svg de trazo, usa currentColor)
+  Botones:    .btn .btn--primary .btn--accent .btn--secondary .btn--ghost .btn--danger .btn--lg .btn--block .is-loading .is-hover .is-focus .spinner
+  Etiquetas:  .pill .pill--ok .pill--warn .pill--bad .pill--info .pill--neutral .pill--accent
+  Permiso:    .plate
+  Formulario: .field .field__label .field-hint .field-error .input .is-invalid .seg .seg--fill .chip .chip--accent .switch .switch__track
+  Contenido:  .panel .panel__head .panel__body .table-wrap .table .notice .notice--accent/--warn/--bad/--info .empty .pack-bar .pack-bar__segs .pack-bar__seg .pack-bar__text
+  Capas:      .scrim .sheet .sheet--inline .drawer .drawer__head .drawer__body .drawer__foot .drawer--inline .toast .toast__action .toast--inline (todas con .is-open para abrir)
+  Navegacion: .tabs .tab
+  Carril:     .lanes .lane .lane__label .lane__track .lane__block .lane__block--free .now-line .now-line__tag
+  Profesor:   .dot (con style="--c:#0E8577")
+*/
+:root {
+  color-scheme: light dark;
+  --bg: #F3F5F4;
+  --surface: #FCFDFC;
+  --surface-2: #ECEFED;
+  --line: #DCE1DE;
+  --line-strong: #C3CAC6;
+  --ink: #17201C;
+  --ink-2: #4A5550;
+  --ink-3: #646E69;
+  --accent: #F5C400;
+  --accent-ink: #17201C;
+  --accent-soft: #FFF3BF;
+  --accent-soft-ink: #17201C;
+  --brand: #1F4FA0;
+  --ok: #1A7A48;   --ok-bg: #E2F3E8;
+  --warn: #B0450C; --warn-bg: #FCEADB;
+  --bad: #BD2828;  --bad-bg: #FAE3E1;
+  --info: #2357A6; --info-bg: #E3EBF7;
+  --primary-fg: var(--surface);
+
+  --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: "Barlow Semi Condensed", "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+  --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
+  --shadow-overlay: 0 12px 32px rgb(15 25 20 / .18);
+  --z-sticky: 10; --z-nav: 20; --z-overlay: 30; --z-toast: 40;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --t-hover: 140ms; --t-open: 220ms;
+  --control-h: 40px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F1513;
+    --surface: #161D1A;
+    --surface-2: #1E2723;
+    --line: #2B3631;
+    --line-strong: #3B4742;
+    --ink: #E7EDEA;
+    --ink-2: #AAB5B0;
+    --ink-3: #8C9792;
+    --accent-soft: #3A3212;
+    --accent-soft-ink: #F6D75A;
+    --ok: #62CF92;   --ok-bg: #13301F;
+    --warn: #F29A5E; --warn-bg: #3A2214;
+    --bad: #F07C74;  --bad-bg: #3B1817;
+    --info: #7FA9EE; --info-bg: #16243B;
+    --primary-fg: var(--bg);
+  }
+}
+@media (max-width: 720px) { :root { --control-h: 48px; } }
+
+/* Reset */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+body.is-dense { font-size: 15px; line-height: 1.45; }
+h1, h2, h3, h4, p, ul, ol, figure, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; margin: 0; }
+button { cursor: pointer; }
+img, svg, video { max-width: 100%; }
+table { border-collapse: collapse; }
+a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ink); }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.is-focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Texto */
+h1, h2, h3, .t-display, .t-h1, .t-h2, .t-h3 { font-family: var(--font-head); text-wrap: balance; }
+.t-display { font-size: 39px; line-height: 1.1; font-weight: 700; }
+h1, .t-h1 { font-size: 31px; line-height: 1.15; font-weight: 700; }
+h2, .t-h2 { font-size: 25px; line-height: 1.2; font-weight: 600; }
+h3, .t-h3 { font-size: 20px; line-height: 1.25; font-weight: 600; }
+.t-body { font-size: 16px; line-height: 1.5; font-weight: 400; }
+.t-small { font-size: 13px; line-height: 1.4; font-weight: 500; }
+.t-muted { color: var(--ink-2); }
+.t-faint { color: var(--ink-3); }
+.t-right { text-align: right; }
+.num { font-family: var(--font-head); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Utilidades de layout */
+.row { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.stack { display: flex; flex-direction: column; gap: var(--sp-3); }
+.scroll-x { overflow-x: auto; }
+
+/* Marca */
+.logo { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
+.logo__mark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 5px; background: var(--brand); color: #fff; font: 700 16px/1 var(--font-head); }
+.logo__word { font: 700 20px/1 var(--font-head); }
+.avatar { width: 32px; height: 32px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--ink-2); font: 600 13px/1 var(--font-body); }
+
+/* Iconos y marcas pequenas */
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.dot { width: 8px; height: 8px; flex: none; display: inline-block; border-radius: 50%; background: var(--c, var(--ink-3)); }
+.plate { width: 22px; height: 22px; flex: none; display: inline-grid; place-items: center; border: 1.5px solid var(--ink); border-radius: 4px; font: 700 14px/1 var(--font-head); color: var(--ink); }
+
+/* Botones */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 0 16px; border: 1px solid transparent; border-radius: var(--r-md); font: 500 16px/1 var(--font-body); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out), color var(--t-hover) var(--ease-out), transform 100ms var(--ease-out); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn--lg { min-height: 56px; padding: 0 24px; font-size: 18px; }
+.btn--block { display: flex; width: 100%; }
+.btn--primary { background: var(--ink); color: var(--primary-fg); }
+.btn--primary:hover:not(:disabled), .btn--primary.is-hover { background: color-mix(in oklch, var(--ink) 86%, var(--surface)); }
+.btn--accent { background: var(--accent); color: var(--accent-ink); }
+.btn--accent:hover:not(:disabled), .btn--accent.is-hover { background: color-mix(in oklch, var(--accent) 90%, var(--ink)); }
+.btn--secondary { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+.btn--secondary:hover:not(:disabled), .btn--secondary.is-hover { background: var(--surface-2); border-color: var(--ink-3); }
+.btn--ghost { background: transparent; color: var(--ink-2); }
+.btn--ghost:hover:not(:disabled), .btn--ghost.is-hover { background: var(--surface-2); color: var(--ink); }
+.btn--danger { background: var(--surface); color: var(--bad); border-color: var(--bad); }
+.btn--danger:hover:not(:disabled), .btn--danger.is-hover { background: var(--bad-bg); }
+.btn:disabled, .btn[aria-disabled="true"] { background: var(--surface-2); color: var(--ink-3); border-color: var(--line); cursor: not-allowed; }
+.btn--ghost:disabled { background: transparent; border-color: transparent; }
+.btn.is-loading { pointer-events: none; }
+.spinner, .btn.is-loading::before { content: ""; width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: clutch-spin 700ms linear infinite; }
+.spinner { display: inline-block; }
+@keyframes clutch-spin { to { transform: rotate(360deg); } }
+
+/* Etiquetas de estado */
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: var(--r-pill); background: var(--pb, var(--surface-2)); color: var(--pc, var(--ink-2)); font: 500 13px/1.4 var(--font-body); white-space: nowrap; }
+.pill::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.pill--ok { --pb: var(--ok-bg); --pc: var(--ok); }
+.pill--warn { --pb: var(--warn-bg); --pc: var(--warn); }
+.pill--bad { --pb: var(--bad-bg); --pc: var(--bad); }
+.pill--info { --pb: var(--info-bg); --pc: var(--info); }
+.pill--neutral { --pb: var(--surface-2); --pc: var(--ink-2); }
+.pill--accent { --pb: var(--accent-soft); --pc: var(--accent-soft-ink); }
+
+/* Formularios */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label, .field__label { font: 500 13px/1.4 var(--font-body); color: var(--ink-2); }
+.input { width: 100%; min-height: var(--control-h); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); color: var(--ink); font: 400 16px/1.5 var(--font-body); transition: border-color var(--t-hover) var(--ease-out); }
+textarea.input { min-height: 96px; padding: 10px 12px; resize: vertical; }
+.input::placeholder { color: var(--ink-3); }
+.input:hover:not(:disabled) { border-color: var(--ink-3); }
+.input:focus, .input.is-focus { border-color: var(--ink); }
+.input.is-focus { outline: 2px solid var(--ink); outline-offset: 2px; }
+.input[aria-invalid="true"], .input.is-invalid { border-color: var(--bad); }
+.input:disabled { background: var(--surface-2); color: var(--ink-3); cursor: not-allowed; }
+.field-hint { font: 400 13px/1.4 var(--font-body); color: var(--ink-3); }
+.field-error { display: flex; align-items: flex-start; gap: 6px; font: 500 13px/1.4 var(--font-body); color: var(--bad); }
+.field-error .icon { width: 16px; height: 16px; margin-top: 1px; }
+
+.seg { display: inline-flex; max-width: 100%; padding: 2px; gap: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); }
+.seg > button { min-height: calc(var(--control-h) - 6px); padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: 500 15px/1 var(--font-body); white-space: nowrap; transition: background-color var(--t-hover) var(--ease-out); }
+.seg > button:hover:not([aria-pressed="true"]):not(:disabled) { background: var(--surface-2); }
+.seg > button[aria-pressed="true"], .seg > .is-active { background: var(--ink); color: var(--primary-fg); }
+.seg > button:disabled { color: var(--ink-3); cursor: not-allowed; }
+.seg--fill { display: flex; }
+.seg--fill > button { flex: 1; padding: 0 8px; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: 500 15px/1 var(--font-body); transition: background-color var(--t-hover) var(--ease-out), border-color var(--t-hover) var(--ease-out); }
+@media (max-width: 720px) { .chip { min-height: 44px; } }
+.chip:hover:not(:disabled) { background: var(--surface-2); }
+.chip[aria-pressed="true"], .chip.is-selected { background: var(--ink); border-color: var(--ink); color: var(--primary-fg); }
+.chip--accent[aria-pressed="true"], .chip--accent.is-selected { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip:disabled { background: var(--surface-2); color: var(--ink-3); border-color: var(--line); cursor: not-allowed; }
+
+.switch { position: relative; display: inline-flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.switch input { position: absolute; width: 40px; height: 24px; margin: 0; opacity: 0; cursor: pointer; }
+.switch__track { position: relative; width: 40px; height: 24px; flex: none; border-radius: var(--r-pill); background: var(--ink-3); transition: background-color var(--t-hover) var(--ease-out); }
+.switch__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); transition: transform var(--t-hover) var(--ease-out); }
+.switch input:checked + .switch__track { background: var(--ink); }
+.switch input:checked + .switch__track::after { transform: translateX(16px); background: var(--primary-fg); }
+.switch input:focus-visible + .switch__track { outline: 2px solid var(--ink); outline-offset: 2px; }
+.switch input:disabled + .switch__track { opacity: .5; }
+
+/* Contenedores */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; }
+.panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.panel__head > :is(h2, h3) { margin: 0; }
+.panel__body { padding: 16px; }
+.panel > .table-wrap { border-radius: 0 0 var(--r-md) var(--r-md); }
+
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; font-size: 15px; line-height: 1.4; }
+.table th { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; color: var(--ink-2); font: 500 13px/1.4 var(--font-body); }
+.table td { height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover { background: var(--surface-2); }
+.table .t-right { text-align: right; }
+
+.notice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: var(--r-md); background: var(--nb, var(--surface-2)); color: var(--ink); }
+.notice > .icon { margin-top: 2px; color: var(--nc, var(--ink-2)); }
+.notice--accent { --nb: var(--accent-soft); --nc: var(--accent-soft-ink); }
+.notice--warn { --nb: var(--warn-bg); --nc: var(--warn); }
+.notice--bad { --nb: var(--bad-bg); --nc: var(--bad); }
+.notice--info { --nb: var(--info-bg); --nc: var(--info); }
+
+.empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 32px 16px; text-align: center; color: var(--ink-2); }
+.empty p { max-width: 38ch; }
+
+.pack-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pack-bar__segs { display: flex; gap: 3px; flex: 1 1 120px; min-width: 120px; }
+.pack-bar__seg { flex: 1; height: 10px; border-radius: 2px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.pack-bar__seg.is-used { background: var(--ink); box-shadow: none; }
+.pack-bar__text { font: 500 13px/1.4 var(--font-body); color: var(--ink-2); white-space: nowrap; }
+
+/* Navegacion */
+.tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tab { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-2); font: 500 15px/1 var(--font-body); white-space: nowrap; text-decoration: none; }
+.tab:hover { color: var(--ink); }
+.tab:focus-visible { outline-offset: -2px; }
+.tab[aria-selected="true"] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+
+/* Capas flotantes */
+.scrim { position: fixed; inset: 0; z-index: var(--z-overlay); background: rgb(15 25 20 / .45); opacity: 0; visibility: hidden; transition: opacity var(--t-open) var(--ease-out), visibility 0s linear var(--t-open); }
+.scrim.is-open { opacity: 1; visibility: visible; transition-delay: 0s; }
+.sheet { position: fixed; left: 50%; bottom: 0; z-index: calc(var(--z-overlay) + 1); width: min(100%, 440px); max-height: 90dvh; overflow: auto; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: var(--r-lg) var(--r-lg) 0 0; background: var(--surface); box-shadow: var(--shadow-overlay); opacity: 0; visibility: hidden; transform: translate(-50%, 24px); transition: transform var(--t-open) var(--ease-out), opacity var(--t-open) var(--ease-out), visibility 0s linear var(--t-open); }
+.sheet.is-open { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.sheet--inline { position: static; width: 100%; max-height: none; border-radius: var(--r-lg); opacity: 1; visibility: visible; transform: none; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: calc(var(--z-overlay) + 1); display: flex; flex-direction: column; width: min(100%, 440px); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow-overlay); opacity: 0; visibility: hidden; transform: translateX(24px); transition: transform var(--t-open) var(--ease-out), opacity var(--t-open) var(--ease-out), visibility 0s linear var(--t-open); }
+.drawer.is-open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.drawer--inline { position: static; width: 100%; border: 1px solid var(--line); border-radius: var(--r-lg); opacity: 1; visibility: visible; transform: none; }
+.drawer__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
+.drawer__body { flex: 1; overflow: auto; padding: 16px; }
+.drawer__foot { display: flex; gap: 8px; padding: 16px; border-top: 1px solid var(--line); }
+.toast { position: fixed; left: 50%; bottom: 16px; z-index: var(--z-toast); display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: var(--r-md); background: var(--ink); color: var(--primary-fg); box-shadow: var(--shadow-overlay); transform: translateX(-50%); }
+.toast__action { min-height: 32px; padding: 0 4px; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.toast--inline { position: static; display: inline-flex; transform: none; }
+
+/* Carril: agenda con lineas discontinuas y linea amarilla de ahora */
+.lanes { position: relative; min-width: var(--lanes-min, 720px); padding-top: 24px; }
+.lane { display: grid; grid-template-columns: var(--lane-label, 96px) 1fr; min-height: 72px; border-top: 1px dashed var(--line-strong); }
+.lane:first-of-type { border-top: 0; }
+.lane__label { display: flex; align-items: center; gap: 8px; padding-right: 8px; font: 500 14px/1.25 var(--font-body); }
+.lane__track { position: relative; }
+.lane__block { position: absolute; top: 6px; bottom: 6px; left: calc(var(--s, 0) * 100%); width: calc(var(--l, .15) * 100% - 2px); padding: 4px 8px; overflow: hidden; border: 1px solid color-mix(in oklch, var(--c, var(--ink-3)) 30%, var(--surface)); border-radius: var(--r-sm); background: color-mix(in oklch, var(--c, var(--ink-3)) 14%, var(--surface)); color: var(--ink); font: 500 13px/1.25 var(--font-body); }
+.lane__block strong { display: block; font: 600 13px/1.25 var(--font-head); font-variant-numeric: tabular-nums; }
+.lane__block small { display: block; font-size: 13px; color: var(--ink-2); }
+.lane__block small.is-warn { color: var(--warn); }
+.lane__block--free { border: 1px dashed var(--accent); background: transparent; }
+.now-line { position: absolute; top: 0; bottom: 0; left: calc(var(--lane-label, 96px) + (100% - var(--lane-label, 96px)) * var(--at, 0)); z-index: 1; width: 2px; background: var(--accent); pointer-events: none; }
+.now-line__tag { position: absolute; top: 0; left: 50%; padding: 0 8px; border-radius: var(--r-sm); background: var(--accent); color: var(--accent-ink); font: 600 13px/20px var(--font-head); white-space: nowrap; transform: translateX(-50%); }
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+  .spinner, .btn.is-loading::before { animation-duration: 1.6s; }
+}
+/* === CLUTCH BASE END === */
+</style>
+
+<style>
+/* Estilos propios de la guia de estilo */
+.page { max-width: 1040px; margin: 0 auto; padding: 0 16px 64px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.top nav ul { display: flex; gap: 4px 16px; flex-wrap: wrap; }
+.top nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; color: var(--ink-2); }
+.hero { padding: 48px 0 32px; max-width: 62ch; }
+.hero p { margin-top: 12px; color: var(--ink-2); font-size: 18px; line-height: 1.5; }
+.block { padding-top: 48px; }
+.block > h2 { margin-bottom: 8px; }
+.block > .lead { color: var(--ink-2); max-width: 66ch; margin-bottom: 16px; }
+.spec { padding: 24px 0; border-top: 1px solid var(--line); }
+.spec > h3 { margin-bottom: 4px; }
+.spec > .lead { color: var(--ink-2); font-size: 15px; max-width: 70ch; margin-bottom: 16px; }
+.screens > li { display: grid; gap: 4px 24px; grid-template-columns: minmax(0, 1fr); padding: 16px 0; border-top: 1px solid var(--line); }
+.screens > li:last-child { border-bottom: 1px solid var(--line); }
+.screens .name { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.screens .name a { font: 600 20px/1.25 var(--font-head); }
+.screens .hashes { display: flex; gap: 0 16px; flex-wrap: wrap; margin-top: 4px; }
+.screens .hashes a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; }
+.screens p { color: var(--ink-2); max-width: 66ch; }
+@media (min-width: 800px) { .screens > li { grid-template-columns: 240px minmax(0, 1fr); } .screens .hashes { grid-column: 2; } }
+.sw { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin-right: 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+.hexcell { white-space: nowrap; font-variant-numeric: tabular-nums; }
+code { font: 500 13px/1.4 ui-monospace, Consolas, monospace; background: var(--surface-2); padding: 1px 6px; border-radius: 4px; }
+.type-row { display: grid; gap: 4px 24px; padding: 12px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.type-row:first-of-type { border-top: 0; }
+@media (min-width: 800px) { .type-row { grid-template-columns: 220px minmax(0, 1fr); } }
+.sp-row { display: flex; align-items: center; gap: 16px; padding: 4px 0; }
+.sp-row code { width: 64px; text-align: center; flex: none; }
+.sp-bar { height: 16px; background: var(--ink); border-radius: 2px; }
+.sp-row span:last-child { color: var(--ink-2); font-size: 13px; }
+.radii { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+.radii div { display: grid; gap: 8px; justify-items: start; font-size: 13px; color: var(--ink-2); }
+.radii i { display: block; width: 88px; height: 56px; border: 1.5px solid var(--ink); background: var(--surface); }
+.lvl { display: flex; gap: 16px; flex-wrap: wrap; }
+.lvl > div { flex: 1 1 220px; min-height: 88px; padding: 16px; border-radius: var(--r-md); background: var(--surface); font-size: 15px; }
+.lvl .flat { border: 1px solid var(--line); }
+.lvl .float { border: 1px solid var(--line); box-shadow: var(--shadow-overlay); }
+.states { width: 100%; }
+.states th[scope="row"] { color: var(--ink); font-weight: 600; font-size: 14px; }
+.states td { padding: 10px 12px; }
+.states .btn { min-width: 168px; }
+.states tbody tr:hover { background: transparent; }
+.pills { display: flex; gap: 8px 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.pillgroup h4 { font: 600 15px/1.4 var(--font-body); margin: 0 0 8px; }
+.forms { display: grid; gap: 16px 24px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.notices { display: grid; gap: 8px; }
+.pv { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+.pv h4 { font: 600 15px/1.4 var(--font-body); margin: 0 0 8px; }
+.dots { display: flex; gap: 8px 24px; flex-wrap: wrap; }
+.dots li { display: flex; align-items: center; gap: 8px; }
+.foot { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 20 20"><path d="M10 3l8 14H2z"/><path d="M10 8.5v4M10 15v.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.01"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 20 20"><rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.2"/><path d="M3.5 17c.8-3.2 3.3-4.8 6.5-4.8s5.7 1.6 6.5 4.8"/></symbol>
+</svg>
+
+<div class="page">
+
+  <header class="top">
+    <a class="logo" href="#top" aria-label="Clutch, inicio de la portada">
+      <span class="logo__mark" aria-hidden="true">L</span>
+      <span class="logo__word">Clutch</span>
+    </a>
+    <nav aria-label="Secciones de la portada">
+      <ul>
+        <li><a href="#pantallas">Pantallas</a></li>
+        <li><a href="#color">Color</a></li>
+        <li><a href="#tipografia">Tipografía</a></li>
+        <li><a href="#base">Espaciado y radios</a></li>
+        <li><a href="#componentes">Componentes</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <h1 class="t-display">Plantillas de diseño</h1>
+      <p>Cuatro pantallas de prueba y una guía de estilo para validar el aspecto de Clutch, el software de Autoescuela Las Acacias, antes de programarlo. Todos los datos son ficticios.</p>
+    </div>
+
+    <section class="block" id="pantallas" aria-labelledby="h-pantallas">
+      <h2 id="h-pantallas">Pantallas</h2>
+      <p class="lead">Cada archivo es autocontenido. Dentro de cada uno, las pantallas se cambian con la barra de navegación de demo y se ven por hash.</p>
+      <ul class="screens">
+        <li>
+          <div class="name"><a href="secretaria.html">Secretaría</a><span class="pill pill--neutral">Escritorio</span></div>
+          <p>Panel de trabajo diario con barra lateral: inicio con el carril de prácticas, ficha de alumno, pagos con panel lateral, agenda por profesor y lista de espera.</p>
+          <div class="hashes">
+            <a href="secretaria.html#inicio">Inicio</a>
+            <a href="secretaria.html#ficha">Ficha de alumno</a>
+            <a href="secretaria.html#pagos">Pagos</a>
+            <a href="secretaria.html#agenda">Agenda</a>
+            <a href="secretaria.html#espera">Lista de espera</a>
+          </div>
+        </li>
+        <li>
+          <div class="name"><a href="profesor.html">Profesor</a><span class="pill pill--neutral">Móvil</span></div>
+          <p>Mi día con la siguiente práctica en grande y la evaluación de una práctica en dos toques.</p>
+          <div class="hashes">
+            <a href="profesor.html#dia">Mi día</a>
+            <a href="profesor.html#evaluar">Evaluar práctica</a>
+          </div>
+        </li>
+        <li>
+          <div class="name"><a href="alumno.html">Alumno</a><span class="pill pill--neutral">Móvil</span></div>
+          <p>Inicio, reserva de práctica con la hoja de lista de espera y progreso por habilidad. Desde 900 px se ve en dos columnas.</p>
+          <div class="hashes">
+            <a href="alumno.html#inicio">Inicio</a>
+            <a href="alumno.html#reservar">Reservar</a>
+            <a href="alumno.html#progreso">Progreso</a>
+          </div>
+        </li>
+        <li>
+          <div class="name"><a href="enlace-espera.html">Enlace de lista de espera</a><span class="pill pill--neutral">Móvil</span></div>
+          <p>Página pública a la que se llega desde WhatsApp, sin iniciar sesión: oferta de hueco con cuenta atrás y sus siete estados.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="block" id="color" aria-labelledby="h-color">
+      <h2 id="h-color">Color</h2>
+      <p class="lead">Neutros de asfalto con un toque verde y el amarillo de marca vial como único acento. El amarillo siempre es relleno con texto oscuro encima. El azul solo aparece en el logo. En oscuro, el botón primario se invierte.</p>
+      <div class="panel">
+        <div class="table-wrap">
+          <table class="table" id="tokens">
+            <thead><tr><th scope="col">Token</th><th scope="col">Claro</th><th scope="col">Oscuro</th><th scope="col">Uso</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="spec">
+        <h3>Colores de profesor</h3>
+        <p class="lead">Solo punto de 8 px junto al nombre y tinte de los bloques de práctica. El texto del bloque siempre es tinta.</p>
+        <ul class="dots">
+          <li><span class="dot" style="--c:#0E8577"></span>Javier Ortega <code>#0E8577</code></li>
+          <li><span class="dot" style="--c:#9A4A8E"></span>Marta Sanz <code>#9A4A8E</code></li>
+          <li><span class="dot" style="--c:#C2601A"></span>Raúl Medina <code>#C2601A</code></li>
+          <li><span class="dot" style="--c:#2F6DB5"></span>Elena Prieto <code>#2F6DB5</code></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="block" id="tipografia" aria-labelledby="h-tipo">
+      <h2 id="h-tipo">Tipografía</h2>
+      <p class="lead">Barlow Semi Condensed para titulares, horas, importes y matrículas, con aire de señal de tráfico. Barlow para el texto. Todo en tipo frase.</p>
+      <div>
+        <div class="type-row"><div class="t-small t-muted">Display, 39/1,1, Semi Condensed 700</div><div class="t-display">Viernes 28 de noviembre</div></div>
+        <div class="type-row"><div class="t-small t-muted">H1, 31/1,15, Semi Condensed 700</div><div class="t-h1">Lista de espera</div></div>
+        <div class="type-row"><div class="t-small t-muted">H2, 25/1,2, Semi Condensed 600</div><div class="t-h2">Prácticas de hoy</div></div>
+        <div class="type-row"><div class="t-small t-muted">H3, 20/1,25, Semi Condensed 600</div><div class="t-h3">Cobros vencidos</div></div>
+        <div class="type-row"><div class="t-small t-muted">Cuerpo, 16/1,5, Barlow 400 (denso en escritorio: 15/1,45)</div><div>Lucía lleva 12 prácticas y le quedan 4 clases del bono. Tiene 120,00 € pendientes.</div></div>
+        <div class="type-row"><div class="t-small t-muted">Cuerpo fuerte, Barlow 500 a 600</div><div style="font-weight:600">Hay un hueco libre para ti hoy a las 17:15.</div></div>
+        <div class="type-row"><div class="t-small t-muted">Pequeño, 13/1,4, Barlow 500</div><div class="t-small">Solo lo ve el personal de la autoescuela</div></div>
+        <div class="type-row"><div class="t-small t-muted">Horas, importes, matrículas, Semi Condensed 600 tabular</div><div class="num" style="font-size:20px">11:20 &nbsp; 120,00 € &nbsp; 4821 LKT</div></div>
+      </div>
+    </section>
+
+    <section class="block" id="base" aria-labelledby="h-base">
+      <h2 id="h-base">Espaciado, radios y elevación</h2>
+      <div class="spec">
+        <h3>Espaciado</h3>
+        <p class="lead">Escala de 4 px, con las variables <code>--sp-1</code> a <code>--sp-8</code>.</p>
+        <div>
+          <div class="sp-row"><code>4</code><span class="sp-bar" style="width:4px"></span></div>
+          <div class="sp-row"><code>8</code><span class="sp-bar" style="width:8px"></span></div>
+          <div class="sp-row"><code>12</code><span class="sp-bar" style="width:12px"></span></div>
+          <div class="sp-row"><code>16</code><span class="sp-bar" style="width:16px"></span></div>
+          <div class="sp-row"><code>24</code><span class="sp-bar" style="width:24px"></span></div>
+          <div class="sp-row"><code>32</code><span class="sp-bar" style="width:32px"></span></div>
+          <div class="sp-row"><code>48</code><span class="sp-bar" style="width:48px"></span></div>
+          <div class="sp-row"><code>64</code><span class="sp-bar" style="width:64px"></span></div>
+        </div>
+      </div>
+      <div class="spec">
+        <h3>Radios</h3>
+        <div class="radii">
+          <div><i style="border-radius:6px"></i><span><code>--r-sm</code> 6 px, chips e inputs pequeños</span></div>
+          <div><i style="border-radius:10px"></i><span><code>--r-md</code> 10 px, botones, inputs, paneles</span></div>
+          <div><i style="border-radius:14px"></i><span><code>--r-lg</code> 14 px, hojas y diálogos</span></div>
+          <div><i style="border-radius:999px"></i><span><code>--r-pill</code> etiquetas de estado</span></div>
+        </div>
+      </div>
+      <div class="spec">
+        <h3>Elevación y capas</h3>
+        <p class="lead">Los paneles son planos, con borde de 1 px y sin sombra. Solo las capas flotantes llevan sombra. Capas: <code>--z-sticky</code> 10, <code>--z-nav</code> 20, <code>--z-overlay</code> 30, <code>--z-toast</code> 40.</p>
+        <div class="lvl">
+          <div class="flat">Panel plano: borde de 1 px <code>--line</code>, sin sombra.</div>
+          <div class="float">Capa flotante: <code>--shadow-overlay</code>, para hoja, panel lateral, toast y barra fija.</div>
+        </div>
+      </div>
+      <div class="spec">
+        <h3>Movimiento</h3>
+        <p class="lead">Curva <code>--ease-out</code>. Hover 140 ms, apertura de hoja o diálogo 220 ms con desplazamiento y opacidad, nunca escala desde cero. Los botones se hunden con <code>:active</code> a 0,97. Con <code>prefers-reduced-motion</code> todas las transiciones pasan a 0 ms.</p>
+      </div>
+    </section>
+
+    <section class="block" id="componentes" aria-labelledby="h-comp">
+      <h2 id="h-comp">Componentes</h2>
+      <p class="lead">Todos con foco visible (anillo de 2 px en tinta con separación de 2 px). Las etiquetas de estado nunca van solo por color.</p>
+
+      <div class="spec" id="botones">
+        <h3>Botones</h3>
+        <p class="lead">40 px de alto en escritorio y 48 px en móvil. Texto con verbo y objeto. El de acento se reserva para la lista de espera y como mucho hay uno por pantalla. Hover y foco están simulados con las clases <code>.is-hover</code> y <code>.is-focus</code>.</p>
+        <div class="panel">
+          <div class="table-wrap">
+            <table class="table states">
+              <thead><tr><th scope="col">Variante</th><th scope="col">Normal</th><th scope="col">Hover</th><th scope="col">Foco</th><th scope="col">Deshabilitado</th><th scope="col">Cargando</th></tr></thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Primario</th>
+                  <td><button class="btn btn--primary" type="button">Registrar pago</button></td>
+                  <td><button class="btn btn--primary is-hover" type="button">Registrar pago</button></td>
+                  <td><button class="btn btn--primary is-focus" type="button">Registrar pago</button></td>
+                  <td><button class="btn btn--primary" type="button" disabled>Registrar pago</button></td>
+                  <td><button class="btn btn--primary is-loading" type="button" aria-busy="true">Guardando…</button></td>
+                </tr>
+                <tr>
+                  <th scope="row">Acento</th>
+                  <td><button class="btn btn--accent" type="button">Enviar oferta</button></td>
+                  <td><button class="btn btn--accent is-hover" type="button">Enviar oferta</button></td>
+                  <td><button class="btn btn--accent is-focus" type="button">Enviar oferta</button></td>
+                  <td><button class="btn btn--accent" type="button" disabled>Enviar oferta</button></td>
+                  <td><button class="btn btn--accent is-loading" type="button" aria-busy="true">Guardando…</button></td>
+                </tr>
+                <tr>
+                  <th scope="row">Secundario</th>
+                  <td><button class="btn btn--secondary" type="button">Vender bono</button></td>
+                  <td><button class="btn btn--secondary is-hover" type="button">Vender bono</button></td>
+                  <td><button class="btn btn--secondary is-focus" type="button">Vender bono</button></td>
+                  <td><button class="btn btn--secondary" type="button" disabled>Vender bono</button></td>
+                  <td><button class="btn btn--secondary is-loading" type="button" aria-busy="true">Guardando…</button></td>
+                </tr>
+                <tr>
+                  <th scope="row">Fantasma</th>
+                  <td><button class="btn btn--ghost" type="button">Recordar</button></td>
+                  <td><button class="btn btn--ghost is-hover" type="button">Recordar</button></td>
+                  <td><button class="btn btn--ghost is-focus" type="button">Recordar</button></td>
+                  <td><button class="btn btn--ghost" type="button" disabled>Recordar</button></td>
+                  <td><button class="btn btn--ghost is-loading" type="button" aria-busy="true">Guardando…</button></td>
+                </tr>
+                <tr>
+                  <th scope="row">Peligroso</th>
+                  <td><button class="btn btn--danger" type="button">Cancelar práctica</button></td>
+                  <td><button class="btn btn--danger is-hover" type="button">Cancelar práctica</button></td>
+                  <td><button class="btn btn--danger is-focus" type="button">Cancelar práctica</button></td>
+                  <td><button class="btn btn--danger" type="button" disabled>Cancelar práctica</button></td>
+                  <td><button class="btn btn--danger is-loading" type="button" aria-busy="true">Guardando…</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn btn--accent btn--lg" type="button">Lo quiero</button>
+          <span class="t-small t-muted">Tamaño grande de 56 px para la página pública de lista de espera.</span>
+        </div>
+      </div>
+
+      <div class="spec" id="etiquetas">
+        <h3>Etiquetas de estado</h3>
+        <p class="lead">Punto de 6 px y texto, sobre el fondo de su color. Etiquetas en español de los enums de <code>core/enums.md</code>.</p>
+        <div class="pillgroup">
+          <h4>Estado de la práctica</h4>
+          <div class="pills">
+            <span class="pill pill--info">Programada</span>
+            <span class="pill pill--ok">Realizada</span>
+            <span class="pill pill--bad">No presentado</span>
+            <span class="pill pill--neutral">Cancelada por alumno</span>
+            <span class="pill pill--neutral">Cancelada por autoescuela</span>
+          </div>
+        </div>
+        <div class="pillgroup">
+          <h4>Estado del cobro</h4>
+          <div class="pills">
+            <span class="pill pill--warn">Pendiente</span>
+            <span class="pill pill--warn">Pagado parcialmente</span>
+            <span class="pill pill--ok">Pagado</span>
+            <span class="pill pill--bad">Vencido</span>
+          </div>
+        </div>
+        <div class="pillgroup">
+          <h4>Estado del documento</h4>
+          <div class="pills">
+            <span class="pill pill--bad">Falta</span>
+            <span class="pill pill--warn">Por revisar</span>
+            <span class="pill pill--ok">Validado</span>
+            <span class="pill pill--bad">Rechazado</span>
+            <span class="pill pill--bad">Caducado</span>
+          </div>
+        </div>
+        <div class="pillgroup">
+          <h4>Estado en la lista de espera</h4>
+          <div class="pills">
+            <span class="pill pill--neutral">En espera</span>
+            <span class="pill pill--accent">Oferta enviada</span>
+            <span class="pill pill--ok">Reservado</span>
+            <span class="pill pill--neutral">Caducado</span>
+          </div>
+        </div>
+        <div class="row">
+          <span class="plate" role="img" aria-label="Permiso B">B</span>
+          <span class="t-muted">Placa de permiso, el <code>license_type</code> del alumno.</span>
+        </div>
+      </div>
+
+      <div class="spec" id="formularios">
+        <h3>Campos y controles</h3>
+        <p class="lead">Etiqueta encima, campo de 40 px (48 en móvil) y foco con borde de tinta. El error va debajo y se enlaza con <code>aria-describedby</code>.</p>
+        <div class="forms">
+          <div class="field">
+            <label for="f-normal">Nombre del alumno</label>
+            <input class="input" id="f-normal" type="text" value="Lucía Ferrer Ríos" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-foco">Teléfono, con foco</label>
+            <input class="input is-focus" id="f-foco" type="tel" value="612 48 93 07" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="f-error">Importe</label>
+            <input class="input" id="f-error" type="text" value="120,0x" aria-invalid="true" aria-describedby="f-error-msg" autocomplete="off">
+            <p class="field-error" id="f-error-msg"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Escribe un importe válido, por ejemplo 120,00.</p>
+          </div>
+          <div class="field">
+            <label for="f-dis">Recibo, deshabilitado</label>
+            <input class="input" id="f-dis" type="text" value="2025-0418" disabled>
+          </div>
+        </div>
+        <div class="forms" style="margin-top:24px">
+          <div class="field">
+            <span class="field__label" id="l-metodo">Método de pago</span>
+            <div class="seg" role="group" aria-labelledby="l-metodo">
+              <button type="button" aria-pressed="true">Efectivo</button>
+              <button type="button" aria-pressed="false">Tarjeta</button>
+              <button type="button" aria-pressed="false">Transferencia</button>
+              <button type="button" aria-pressed="false">Bizum</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label" id="l-nota">Nota de la práctica</span>
+            <div class="seg" role="group" aria-labelledby="l-nota">
+              <button type="button" aria-pressed="false" aria-label="Nota 1">1</button>
+              <button type="button" aria-pressed="false" aria-label="Nota 2">2</button>
+              <button type="button" aria-pressed="false" aria-label="Nota 3">3</button>
+              <button type="button" aria-pressed="true" aria-label="Nota 4">4</button>
+              <button type="button" aria-pressed="false" aria-label="Nota 5">5</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label" id="l-vista">Vista de agenda</span>
+            <div class="seg" role="group" aria-labelledby="l-vista">
+              <button type="button" aria-pressed="true">Día</button>
+              <button type="button" aria-pressed="false">Semana</button>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:24px">
+          <p class="field__label" id="l-chips" style="margin-bottom:8px">Habilidades trabajadas, chips seleccionables</p>
+          <div class="chips" role="group" aria-labelledby="l-chips">
+            <button class="chip" type="button" aria-pressed="true">Rotondas</button>
+            <button class="chip" type="button" aria-pressed="false">Incorporaciones</button>
+            <button class="chip" type="button" aria-pressed="false">Cambio de carril</button>
+            <button class="chip" type="button" aria-pressed="true">Aparcar en línea</button>
+            <button class="chip" type="button" disabled>Marcha atrás</button>
+          </div>
+        </div>
+        <div style="margin-top:16px">
+          <p class="field__label" id="l-hueco" style="margin-bottom:8px">Hueco elegido, chip de acento</p>
+          <div class="chips" role="group" aria-labelledby="l-hueco">
+            <button class="chip chip--accent" type="button" aria-pressed="false">16:30 Javier</button>
+            <button class="chip chip--accent" type="button" aria-pressed="true">17:15 Javier</button>
+            <button class="chip chip--accent" type="button" aria-pressed="false">18:45 Marta</button>
+          </div>
+        </div>
+        <div style="margin-top:16px" class="row">
+          <label class="switch"><input type="checkbox" role="switch" checked><span class="switch__track"></span><span>Proponer para examen</span></label>
+          <label class="switch"><input type="checkbox" role="switch"><span class="switch__track"></span><span>Avisar por WhatsApp</span></label>
+        </div>
+      </div>
+
+      <div class="spec" id="tabla-panel">
+        <h3>Tabla y panel</h3>
+        <p class="lead">Cabecera de 13 px sin mayúsculas, filas de 44 px separadas por línea y hover suave. Los importes se alinean a la derecha en cifras tabulares. El panel es plano y nunca se anida.</p>
+        <section class="panel" aria-labelledby="p-cobros">
+          <div class="panel__head">
+            <h3 id="p-cobros">Cobros vencidos</h3>
+            <button class="btn btn--secondary" type="button">Ver pagos</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th scope="col">Alumno</th><th scope="col">Concepto</th><th scope="col" class="t-right">Importe</th><th scope="col">Vencimiento</th><th scope="col">Estado</th><th scope="col"><span class="sr-only">Acción</span></th></tr></thead>
+              <tbody>
+                <tr><td>Lucía Ferrer Ríos</td><td>Bono 10 prácticas</td><td class="t-right num">120,00 €</td><td class="num">20 nov</td><td><span class="pill pill--bad">Vencido</span></td><td><button class="btn btn--ghost" type="button">Recordar</button></td></tr>
+                <tr><td>Marcos Ibáñez Gil</td><td>Práctica suelta</td><td class="t-right num">35,00 €</td><td class="num">1 dic</td><td><span class="pill pill--warn">Pendiente</span></td><td><button class="btn btn--ghost" type="button">Registrar pago</button></td></tr>
+                <tr><td>Nerea Calvo Pardo</td><td>Tasa de examen</td><td class="t-right num">94,00 €</td><td class="num">28 nov</td><td><span class="pill pill--warn">Pagado parcialmente</span></td><td><button class="btn btn--ghost" type="button">Registrar pago</button></td></tr>
+                <tr><td>Carla Vidal Rubio</td><td>Matrícula</td><td class="t-right num">250,00 €</td><td class="num">14 nov</td><td><span class="pill pill--ok">Pagado</span></td><td></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="spec" id="avisos">
+        <h3>Avisos en línea, estado vacío y toast</h3>
+        <p class="lead">Los avisos llevan icono y texto sobre el fondo de su color, sin borde lateral.</p>
+        <div class="notices">
+          <div class="notice notice--accent"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><p>Hay un hueco libre para ti hoy a las 17:15 con Marta. Caduca en 23 minutos.</p></div>
+          <div class="notice notice--info"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><p>Se generará el recibo nº 2025-0418.</p></div>
+          <div class="notice notice--warn"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><p>Hay 2 prácticas de ayer por cerrar.</p></div>
+          <div class="notice notice--bad"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><p>La fotografía de Lucía no es válida: fondo no blanco.</p></div>
+        </div>
+        <div class="pv" style="margin-top:24px">
+          <div>
+            <h4>Estado vacío</h4>
+            <div class="panel">
+              <div class="empty">
+                <p>No hay nadie en lista de espera. Apunta a un alumno desde su ficha.</p>
+                <button class="btn btn--secondary" type="button">Apuntar alumno</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h4>Toast, abajo al centro cuando es real</h4>
+            <div class="toast toast--inline" role="status">
+              <span>Pago registrado.</span>
+              <button class="toast__action" type="button">Deshacer</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="spec" id="bono">
+        <h3>Barra de progreso del bono</h3>
+        <p class="lead">Un segmento por clase del bono. Las consumidas van en tinta y las restantes en gris, con el texto al lado.</p>
+        <div class="pack-bar" role="img" aria-label="Bono 10 prácticas, 4 de 10 restantes">
+          <span class="t-small" style="font-weight:600">Bono 10 prácticas</span>
+          <span class="pack-bar__segs" aria-hidden="true">
+            <span class="pack-bar__seg is-used"></span><span class="pack-bar__seg is-used"></span><span class="pack-bar__seg is-used"></span><span class="pack-bar__seg is-used"></span><span class="pack-bar__seg is-used"></span><span class="pack-bar__seg is-used"></span>
+            <span class="pack-bar__seg"></span><span class="pack-bar__seg"></span><span class="pack-bar__seg"></span><span class="pack-bar__seg"></span>
+          </span>
+          <span class="pack-bar__text">4 de 10 restantes</span>
+        </div>
+      </div>
+
+      <div class="spec" id="carril">
+        <h3>El carril</h3>
+        <p class="lead">El elemento distintivo. Cada profesor tiene su carril separado por línea discontinua y la hora actual es una línea amarilla continua. Aquí, de 9:00 a 14:00 con la hora a las 11:20. El bloque de línea amarilla discontinua es un hueco libre.</p>
+        <div class="panel">
+          <div class="panel__body scroll-x">
+            <div class="lanes" style="--at:.4667" role="group" aria-label="Carriles de prácticas de 9:00 a 14:00">
+              <div class="now-line" aria-hidden="true"><span class="now-line__tag">ahora 11:20</span></div>
+              <div class="lane">
+                <div class="lane__label"><span class="dot" style="--c:#0E8577"></span>Javier</div>
+                <div class="lane__track">
+                  <div class="lane__block" style="--c:#0E8577;--s:0;--l:.15"><strong>9:00</strong>Hugo S.<small>4821 LKT</small></div>
+                  <div class="lane__block" style="--c:#0E8577;--s:.2;--l:.15"><strong>10:00</strong>Marcos I.<small class="is-warn">Por cerrar</small></div>
+                  <div class="lane__block" style="--c:#0E8577;--s:.55;--l:.15"><strong>11:45</strong>Lucía F.<small>4821 LKT</small></div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="lane__label"><span class="dot" style="--c:#9A4A8E"></span>Marta</div>
+                <div class="lane__track">
+                  <div class="lane__block" style="--c:#9A4A8E;--s:.15;--l:.15"><strong>9:45</strong>Carla V.<small>7390 MBC</small></div>
+                  <div class="lane__block lane__block--free" style="--s:.85;--l:.15"><strong>13:15</strong>Libre</div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="lane__label"><span class="dot" style="--c:#C2601A"></span>Raúl</div>
+                <div class="lane__track">
+                  <div class="lane__block" style="--c:#C2601A;--s:0;--l:.15"><strong>9:00</strong>Iker D.<small>9034 LZD</small></div>
+                  <div class="lane__block" style="--c:#C2601A;--s:.7;--l:.15"><strong>12:30</strong>Daniel P.<small>9034 LZD</small></div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="lane__label"><span class="dot" style="--c:#2F6DB5"></span>Elena</div>
+                <div class="lane__track">
+                  <div class="lane__block" style="--c:#2F6DB5;--s:.3;--l:.15"><strong>10:30</strong>Sara M.<small>2156 MFR</small></div>
+                  <div class="lane__block" style="--c:#2F6DB5;--s:.7;--l:.15"><strong>12:30</strong>Óscar R.<small>2156 MFR</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="spec" id="navegacion">
+        <h3>Pestañas</h3>
+        <div class="tabs" role="tablist" aria-label="Secciones de la ficha del alumno">
+          <button class="tab" role="tab" aria-selected="false" type="button">Datos</button>
+          <button class="tab" role="tab" aria-selected="true" type="button">Prácticas</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Progreso</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Pagos</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Documentos</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Teoría</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Mensajes</button>
+        </div>
+      </div>
+
+      <div class="spec" id="capas">
+        <h3>Hoja inferior y panel lateral</h3>
+        <p class="lead">Se muestran en línea para verlas. En la app van fijas, con <code>.scrim</code> detrás y <code>.is-open</code> para abrirlas.</p>
+        <div class="pv">
+          <div>
+            <h4>Hoja inferior</h4>
+            <div class="sheet sheet--inline" role="dialog" aria-labelledby="sh-t" style="box-shadow:var(--shadow-overlay)">
+              <h3 id="sh-t" style="margin-bottom:8px">Marcar como no presentado</h3>
+              <p class="t-muted" style="margin-bottom:16px">Se avisará a secretaría.</p>
+              <div class="stack">
+                <button class="btn btn--primary btn--lg btn--block" type="button">Confirmar</button>
+                <button class="btn btn--ghost btn--lg btn--block" type="button">Volver</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h4>Panel lateral</h4>
+            <aside class="drawer drawer--inline" aria-labelledby="dr-t" style="box-shadow:var(--shadow-overlay)">
+              <div class="drawer__head">
+                <h3 id="dr-t">Registrar pago</h3>
+                <button class="btn btn--ghost" type="button" aria-label="Cerrar" style="padding:0;width:var(--control-h)"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="drawer__body">
+                <div class="field">
+                  <label for="dr-imp">Importe</label>
+                  <input class="input num" id="dr-imp" type="text" value="120,00" autocomplete="off">
+                </div>
+              </div>
+              <div class="drawer__foot">
+                <button class="btn btn--primary" type="button">Registrar pago</button>
+                <button class="btn btn--secondary" type="button">Cancelar</button>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <div class="spec" id="iconos">
+        <h3>Iconos</h3>
+        <p class="lead">SVG inline de trazo, 20 px y 1,75 de grosor, con <code>currentColor</code>. Sin librerías de iconos. Cada archivo lleva su propio sprite de símbolos.</p>
+        <div class="row" style="gap:24px;color:var(--ink-2)">
+          <svg class="icon" role="img" aria-label="Comprobado"><use href="#i-check"/></svg>
+          <svg class="icon" role="img" aria-label="Aviso"><use href="#i-alert"/></svg>
+          <svg class="icon" role="img" aria-label="Información"><use href="#i-info"/></svg>
+          <svg class="icon" role="img" aria-label="Reloj"><use href="#i-clock"/></svg>
+          <svg class="icon" role="img" aria-label="Calendario"><use href="#i-calendar"/></svg>
+          <svg class="icon" role="img" aria-label="Persona"><use href="#i-user"/></svg>
+          <svg class="icon" role="img" aria-label="Buscar"><use href="#i-search"/></svg>
+          <svg class="icon" role="img" aria-label="Añadir"><use href="#i-plus"/></svg>
+          <svg class="icon" role="img" aria-label="Cerrar"><use href="#i-x"/></svg>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">Autoescuela Las Acacias, Valladolid. Datos ficticios. Demo del viernes 28 de noviembre, 11:20.</footer>
+</div>
+
+<script>
+(function () {
+  var T = [
+    ["--bg", "#F3F5F4", "#0F1513", "Fondo de la app"],
+    ["--surface", "#FCFDFC", "#161D1A", "Paneles, tablas, tarjetas"],
+    ["--surface-2", "#ECEFED", "#1E2723", "Fondos secundarios, hover, celdas no disponibles"],
+    ["--line", "#DCE1DE", "#2B3631", "Bordes y separadores"],
+    ["--line-strong", "#C3CAC6", "#3B4742", "Bordes de inputs"],
+    ["--ink", "#17201C", "#E7EDEA", "Texto principal y botón primario"],
+    ["--ink-2", "#4A5550", "#AAB5B0", "Texto secundario"],
+    ["--ink-3", "#646E69", "#8C9792", "Texto auxiliar, nunca para párrafos"],
+    ["--accent", "#F5C400", "#F5C400", "Ahora, seleccionado, oferta"],
+    ["--accent-ink", "#17201C", "#17201C", "Texto sobre amarillo"],
+    ["--accent-soft", "#FFF3BF", "#3A3212", "Fondo suave de avisos de lista de espera"],
+    ["--accent-soft-ink", "#17201C", "#F6D75A", "Texto sobre accent-soft"],
+    ["--brand", "#1F4FA0", "#1F4FA0", "Solo el cuadrado del logo"],
+    ["--ok", "#1A7A48", "#62CF92", "Realizada, pagado, validado"],
+    ["--ok-bg", "#E2F3E8", "#13301F", "Fondo de ok"],
+    ["--warn", "#B0450C", "#F29A5E", "Pendiente, por cerrar, por revisar"],
+    ["--warn-bg", "#FCEADB", "#3A2214", "Fondo de warn"],
+    ["--bad", "#BD2828", "#F07C74", "Vencido, no presentado, rechazado, falta"],
+    ["--bad-bg", "#FAE3E1", "#3B1817", "Fondo de bad"],
+    ["--info", "#2357A6", "#7FA9EE", "Programada, informativo"],
+    ["--info-bg", "#E3EBF7", "#16243B", "Fondo de info"]
+  ];
+  var tb = document.querySelector("#tokens tbody");
+  T.forEach(function (r) {
+    var tr = document.createElement("tr");
+    function cell(html, cls) { var td = document.createElement("td"); if (cls) td.className = cls; td.innerHTML = html; tr.appendChild(td); }
+    cell("<code>" + r[0] + "</code>");
+    cell('<span class="sw" style="background:' + r[1] + '"></span>' + r[1], "hexcell");
+    cell('<span class="sw" style="background:' + r[2] + '"></span>' + r[2], "hexcell");
+    cell(r[3]);
+    tb.appendChild(tr);
+  });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest(".seg > button");
+    if (b && !b.disabled) {
+      b.parentNode.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      return;
+    }
+    var c = e.target.closest(".chip");
+    if (c && !c.disabled) {
+      if (c.classList.contains("chip--accent")) {
+        c.parentNode.querySelectorAll(".chip--accent").forEach(function (x) { x.setAttribute("aria-pressed", String(x === c)); });
+      } else {
+        c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true"));
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>
