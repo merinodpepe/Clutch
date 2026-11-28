@@ -4,12 +4,14 @@ Este repositorio contiene ÚNICAMENTE el proyecto **Clutch**. No mezclar código
 
 ## Qué es Clutch
 SaaS para autoescuelas en España. Plataforma web responsive tipo "campus virtual" con 4 roles sobre una única base de datos:
-- `director` — dueño/gerente. Control total de la autoescuela.
+- `director` — dueño/gerente. Control total de la autoescuela. **Diferido: no está en la BD v1** (decisión de Pepe, 2026-11-28); sus permisos los ejerce `secretaria` hasta que se añada.
 - `secretaria` — operación diaria: alumnos, pagos, agenda, documentación, avisos.
 - `profesor` — sus prácticas, disponibilidad, evaluaciones.
 - `alumno` — sus reservas, progreso, pagos, documentos, acceso a teoría.
 
 Modelo de negocio: producto base reutilizable, personalizado por autoescuela mediante configuración (`ENT-SET`, `ENT-PRC`, `ENT-TPL`), NUNCA mediante cambios de esquema por cliente.
+
+Aislamiento: una base de datos independiente por autoescuela, con el mismo esquema (migraciones del repo). No existe `school_id`.
 
 ## Plan maestro (4 fases)
 1. Qué tiene cada tipo de usuario → carpetas `director/`, `secretaria/`, `profesor/`, `alumno/`.
@@ -34,7 +36,7 @@ Fase actual: 1 (definición). No implementar código hasta que se apruebe la fas
 - Cambios de nombre/estructura: se modifican en `core/` y en el MISMO cambio se actualizan todas las referencias (buscar el ID en todo el repo). Los IDs son estables; nunca se reutiliza un ID eliminado.
 
 ## Stack
-Next.js + React + TypeScript + Tailwind · Supabase (Postgres, Auth, Storage, RLS) · Vercel · Lovable (frontend/diseño) · Claude Code (desarrollo principal) · WhatsApp Business Platform · Claude API (agente IA) · n8n (automatizaciones programadas) · GitHub · Stripe (suscripciones, más adelante).
+En revisión: ninguna herramienta está cerrada. Lovable queda fuera. Propuesta actual: Next.js + React + TypeScript + Tailwind · Supabase (Postgres, Auth, Storage, RLS) · Vercel · Claude Code (desarrollo principal) · WhatsApp Business Platform · Claude API (agente IA) · n8n (automatizaciones programadas) · GitHub · Stripe (suscripciones, más adelante).
 
 ## Reglas de negocio no negociables
 - La IA (agente WhatsApp u otra) NUNCA ejecuta operaciones críticas (reservas, cancelaciones, pagos, cambios de datos) sin validación del backend con las mismas reglas que la UI.

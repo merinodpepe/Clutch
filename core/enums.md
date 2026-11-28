@@ -3,6 +3,8 @@
 Usar EXACTAMENTE estos valores en BD, backend, frontend y agente IA. Etiqueta ES = texto en UI.
 
 ## ENUM-ROLE
+> **Director: DIFERIDO** (decisión de Pepe, 2026-11-28). En la BD v1 el tipo solo tiene `secretaria`, `profesor`, `alumno`; se añadirá `director` más adelante (`ROLE-DIR` y `DIR-*` se conservan en los docs, sin implementar). Mientras tanto la secretaría ejerce la gestión.
+
 | valor | ES |
 |---|---|
 | director | Director |
@@ -53,7 +55,7 @@ Usar EXACTAMENTE estos valores en BD, backend, frontend y agente IA. Etiqueta ES
 | cancelled_by_school | Cancelada por autoescuela | no |
 
 ## ENUM-BOOKING_SOURCE
-`secretaria`, `director`, `profesor`, `alumno_portal`, `waitlist`, `ai_agent`.
+`secretaria`, `director` (diferido, no existe en la BD v1), `profesor`, `alumno_portal`, `waitlist`, `ai_agent`.
 
 ## ENUM-WAITLIST_STATUS
 `waiting` (En espera), `offered` (Oferta enviada), `booked` (Reservado), `cancelled` (Cancelado), `expired` (Caducado).
@@ -125,4 +127,4 @@ Habilidades evaluables en práctica:
 `user`, `system`, `ai_agent`.
 
 ## ENUM-ENTITY_REF
-Referencia genérica a entidad = el ID de `core/entities.md` sin prefijo `ENT-` en minúsculas: `sch`, `usr`, `set`, `prc`, `tpl`, `stu`, `lea`, `ins`, `veh`, `vin`, `ava`, `les`, `wai`, `wof`, `wor`, `eva`, `evi`, `pck`, `chg`, `pay`, `doc`, `tha`, `thr`, `exa`, `msg`.
+Referencia genérica a entidad = el ID de `core/entities.md` sin prefijo `ENT-` en minúsculas: `sch`, `usr`, `set`, `prc`, `tpl`, `stu`, `lea`, `ins`, `veh`, `vin`, `ava`, `les`, `wai`, `wof`, `wor`, `eva`, `evi`, `pck`, `chg`, `pay`, `doc`, `tha`, `thr`, `exa`, `msg`, `sec`.

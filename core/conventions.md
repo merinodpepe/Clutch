@@ -16,15 +16,23 @@
 - Toda funcionalidad declara: `module`, `entities` con operaciones (`C` create, `R` read, `U` update, `D` delete lógico), `priority`.
 - Prioridades: `P1` = núcleo de la primera versión; `P2` = posterior.
 
+## Modelo de aislamiento (decisión 2026-11-28)
+- **Una base de datos independiente por autoescuela** (un proyecto/instancia Postgres por cliente). El aislamiento entre autoescuelas es físico, no por filas.
+- Por tanto NO existe `school_id` en ninguna tabla. Cada base de datos contiene los datos de una sola autoescuela.
+- **Esquema idéntico en todas las instancias.** El esquema vive en este repo como migraciones versionadas y se aplica igual a todas las bases de datos. Prohibido modificar el esquema de una instancia concreta a mano.
+- Personalización por autoescuela = solo datos (`ENT-SCH`, `ENT-SET`, `ENT-PRC`, `ENT-TPL`), nunca esquema.
+- Usuarios (Auth), Storage y secretos también son independientes por instancia.
+- Cualquier dato agregado entre autoescuelas (métricas de Clutch como negocio) se obtiene fuera de estas bases de datos; no se diseña nada que dependa de consultas cruzadas.
+
 ## Base de datos
 1. Una sola base de datos y un solo esquema (`public`) para todos los roles. Los roles son vistas/permisos sobre las mismas filas; prohibido crear tablas por rol.
-2. Todas las tablas de negocio incluyen `school_id uuid not null references schools(id)` (excepto `schools`). Toda política RLS filtra por `school_id` del usuario autenticado.
+2. Sin `school_id` (ver Modelo de aislamiento). Las políticas RLS filtran por rol y propiedad (`own`/`rel`) según `core/permissions.md`.
 3. Personalización por autoescuela SOLO vía datos (`ENT-SET`, `ENT-PRC`, `ENT-TPL`). Nunca columnas/tablas específicas de un cliente.
 4. Claves primarias: `id uuid primary key default gen_random_uuid()`.
-5. Nombres en inglés, `snake_case`, tablas en plural, FKs `<entidad_singular>_id`.
-6. Columnas estándar en todas las tablas: `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()`, `deleted_at timestamptz null` (borrado lógico). Las consultas por defecto excluyen `deleted_at is not null`.
+5. Nombres en inglés, `snake_case`, tablas en plural (excepto tablas singleton: `school_profile`, `school_settings`), FKs `<entidad_singular>_id`.
+6. Columnas estándar en todas las tablas (no existe `school_id`): `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()`, `deleted_at timestamptz null` (borrado lógico). Las consultas por defecto excluyen `deleted_at is not null`.
 7. Dinero: enteros en céntimos (`*_cents integer`), moneda EUR. Nunca float.
-8. Fechas/horas: `timestamptz`; zona por defecto `Europe/Madrid` (en `ENT-SCH.timezone`).
+8. Fechas/horas: `timestamptz`; zona por defecto `Europe/Madrid` (en `school_profile.timezone`).
 9. Enums: implementar como tipos Postgres `enum` o `text` + `check`, con EXACTAMENTE los valores de `core/enums.md`.
 10. Datos derivados NO se almacenan; se exponen mediante vistas SQL:
     - `v_student_balance` → deuda = Σ`charges.amount_cents` − Σ`payments.amount_cents` por alumno.
@@ -32,7 +40,7 @@
     - `v_charge_status` → estado de cada cargo (`ENUM-CHARGE_STATUS`) calculado a partir de pagos.
     - `v_student_progress` → agregados de evaluaciones.
 11. Acciones sensibles (pagos, cambios de estado de práctica, cambios de rol, borrados, cambios de configuración) se registran en `ENT-AUD`.
-12. Archivos (documentos) en Supabase Storage, bucket privado, ruta `{school_id}/{student_id}/{document_id}`. En BD solo `file_path`.
+12. Archivos (documentos) en Supabase Storage, bucket privado, ruta `{student_id}/{document_id}`. En BD solo `file_path`.
 
 ## Regla de consumo de crédito de bono
 - Al reservar (`lessons.status = scheduled`): NO se consume crédito.
