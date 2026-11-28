@@ -126,3 +126,17 @@ from public.waitlist_offer_recipients r
 join public.waitlist_entries e on e.id = r.entry_id
 join public.waitlist_offers o  on o.id = r.offer_id
 where e.student_id = app.my_student_id() and r.deleted_at is null and o.deleted_at is null;
+
+comment on view public.v_charge_status         is 'Estado de cada cargo (ENUM-CHARGE_STATUS), calculado con los pagos. No se almacena.';
+comment on view public.v_student_balance       is 'Deuda por alumno = Σ cargos − Σ pagos (céntimos). Alumnos sin movimientos no aparecen.';
+comment on view public.v_pack_usage            is 'Créditos del bono: usados, restantes y reservados. Visible para staff, el alumno y su profesor (rel).';
+comment on view public.v_student_progress      is 'Agregados de evaluaciones por alumno (nº, media, última práctica, propuesta de examen).';
+comment on view public.v_student_skill_progress is 'Media y última nota por habilidad (ENUM-SKILL) y alumno.';
+comment on view public.v_my_student            is 'Ficha del alumno autenticado SIN notas internas. El alumno no lee la tabla students.';
+comment on view public.v_instructor_students   is 'Alumnos con los que el profesor tiene o ha tenido prácticas, solo columnas no sensibles.';
+comment on view public.v_instructors_public    is 'Profesores activos: nombre, color y permisos. Visible para cualquier usuario autenticado.';
+comment on view public.v_vehicles_public       is 'Vehículos disponibles: marca, modelo y transmisión.';
+comment on view public.v_school_public         is 'Datos públicos de la autoescuela (sin CIF).';
+comment on view public.v_school_settings_public is 'Ajustes que necesitan alumno y profesor (ventana de reserva, plazos, horario…).';
+comment on view public.v_my_evaluations        is 'Evaluaciones del alumno autenticado SIN internal_notes.';
+comment on view public.v_my_waitlist_offers    is 'Ofertas de lista de espera recibidas por el alumno autenticado, SIN token_hash.';

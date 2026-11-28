@@ -26,7 +26,16 @@ grant all on all tables    in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant usage on sequence public.payments_receipt_seq to authenticated;
 
-grant execute on all functions in schema app to authenticated, service_role;
+-- Del esquema app solo se exponen a `authenticated` los predicados que usan las políticas RLS y las vistas.
+-- La lógica interna (create_lesson, instructor_free_ranges, triggers…) NO es ejecutable por clientes
+-- aunque algún día se añadiera `app` a los esquemas expuestos de la API.
+grant execute on all functions in schema app to service_role;
+grant execute on function
+  app.jwt_claim(text), app.is_service(), app.actor_kind(), app.my_role(), app.is_director(), app.is_staff(),
+  app.is_profesor(), app.is_alumno(), app.my_student_id(), app.my_instructor_id(),
+  app.instructor_has_student(uuid), app.can_read_student(uuid), app.school_tz(), app.school_today(),
+  app.evaluation_is_mine(uuid), app.evaluation_is_editable_by_me(uuid), app.evaluation_is_by_me(uuid)
+to authenticated;
 grant execute on function
   public.get_available_slots(timestamptz, timestamptz, uuid, uuid),
   public.book_lesson(uuid, uuid, timestamptz, uuid, text),

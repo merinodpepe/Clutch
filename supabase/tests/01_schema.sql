@@ -19,6 +19,10 @@ select test.eq((select count(*) from pg_class c join pg_namespace n on n.oid = c
 select test.eq((select count(*) from pg_constraint c where c.contype = 'f' and c.connamespace = 'public'::regnamespace
                 and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and (i.indkey::int2[])[0:cardinality(c.conkey)-1] = c.conkey)), 0::bigint, 'todas las claves foráneas tienen índice');
 
+select test.is_true(not has_function_privilege('authenticated', 'app.create_lesson(uuid,uuid,timestamptz,uuid,text,public.booking_source,text)', 'execute'), 'authenticated no ejecuta app.create_lesson (solo book_lesson)');
+select test.is_true(not has_function_privilege('authenticated', 'app.instructor_free_ranges(uuid,timestamptz,timestamptz)', 'execute'), 'authenticated no ejecuta helpers internos de huecos');
+select test.is_true(has_function_privilege('authenticated', 'public.book_lesson(uuid,uuid,timestamptz,uuid,text)', 'execute'), 'authenticated sí ejecuta book_lesson');
+
 -- Enums: valores exactos de core/enums.md (muestra)
 select test.eq(enum_range(null::public.user_role)::text, '{director,secretaria,profesor,alumno}', 'ENUM-ROLE');
 select test.eq(enum_range(null::public.lesson_status)::text, '{scheduled,completed,no_show,cancelled_by_student,cancelled_by_school}', 'ENUM-LESSON_STATUS');

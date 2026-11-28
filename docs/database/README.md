@@ -1,0 +1,166 @@
+# Base de datos de Clutch
+
+Esquema PostgreSQL (pensado para Supabase) que implementa `core/`. Este documento explica **qué hay, por qué y cómo se usa**. Las columnas exactas de cada tabla están en [REFERENCE.md](REFERENCE.md) (generado del esquema real). El flujo de trabajo entre los dos Claude está en [WORKFLOW.md](WORKFLOW.md).
+
+> **Estado:** v1 completa y probada en un Postgres 16 efímero (275 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §10). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
+
+## 1. Cómo probarlo (30 segundos)
+
+```bash
+scripts/db-test.sh              # crea un Postgres temporal, aplica migraciones + seed + tests; solo muestra fallos y totales
+scripts/db-test.sh -v           # además, cada aserción que pasa
+scripts/db-test.sh --reference  # además, regenera docs/database/REFERENCE.md
+```
+
+Necesita los binarios de Postgres 16 (`/usr/lib/postgresql/16/bin`, o `PGBIN=...`). No toca ningún Supabase ni usa datos reales.
+
+## 2. Estructura del repo
+
+| Ruta | Qué es |
+|---|---|
+| `supabase/migrations/` | **Fuente del esquema.** 16 archivos, se aplican por orden de nombre. Inmutables una vez en `main`. |
+| `supabase/seed.sql` | Datos 100 % ficticios (1 autoescuela, 7 usuarios, 4 alumnos, bono, pagos, prácticas…). Solo local/staging/tests. |
+| `supabase/tests/NN_*.sql` | Tests SQL (esquema, permisos, reservas, lista de espera, pagos, documentos/auditoría). |
+| `supabase/tests/support/` | Stub de Supabase (roles, `auth`, `storage`) y helpers de aserción. **Nunca** se aplica en Supabase real. |
+| `scripts/db-test.sh`, `scripts/reference.sql` | Runner de tests y generador de REFERENCE.md. |
+
+| Migración | Contenido |
+|---|---|
+| `…000100_foundation` | Extensión `btree_gist`, esquema privado `app`, trigger `updated_at`, **33 enums** |
+| `…000200_config` | MOD-CFG: `school_profile`, `profiles`, `school_settings`, `price_items`, `message_templates`, `audit_log` |
+| `…000300_staff_vehicles` | MOD-STF: `vehicles`, `instructors`, `vehicle_incidents` |
+| `…000400_crm` | MOD-CRM: `leads`, `students` |
+| `…000500_payments` | MOD-PAY: `charges`, `lesson_packs`, `payments` |
+| `…000600_agenda` | MOD-AGE: `instructor_availability`, `lessons` (con no-solapamiento) |
+| `…000700_communication` | MOD-COM: `messages` |
+| `…000800_waitlist` | MOD-WAI: `waitlist_entries`, `waitlist_offers`, `waitlist_offer_recipients` |
+| `…000900_evaluations` | MOD-EVA: `lesson_evaluations`, `lesson_evaluation_items` |
+| `…001000_documents_theory_exams` | MOD-DOC/THE/EXA: `documents`, `theory_access`, `theory_results`, `exams` |
+| `…001100_helpers` | Funciones de identidad/ámbito (`app.my_role()`, `app.can_read_student()`…) |
+| `…001200_views` | Datos derivados y vistas de columnas restringidas |
+| `…001300_business_logic` | Triggers de integridad + RPC: reservar, cancelar, cerrar, lista de espera |
+| `…001400_audit` | Trigger genérico de auditoría (ENT-AUD) |
+| `…001500_rls` | Grants + políticas RLS (implementa `core/permissions.md`) |
+| `…001600_storage` | Bucket privado `documents` y sus políticas |
+
+## 3. Modelo (diagrama ER)
+
+Sin `school_id`: **cada autoescuela tiene su propia base de datos** (decisión de Pepe, 2026-11-28; ver `core/conventions.md`). Las 26 entidades de `core/entities.md` son 26 tablas, 1:1 (`ENT-SCH` → `school_profile`, singleton).
+
+```mermaid
+erDiagram
+  profiles ||--o| students : "profile_id"
+  profiles ||--o| instructors : "profile_id"
+  leads ||--o| students : "lead_id / converted_student_id"
+  instructors ||--o{ students : "assigned_instructor_id"
+  vehicles ||--o{ instructors : "default_vehicle_id"
+  vehicles ||--o{ vehicle_incidents : ""
+  instructors ||--o{ instructor_availability : ""
+  students ||--o{ lessons : ""
+  instructors ||--o{ lessons : ""
+  vehicles ||--o{ lessons : ""
+  lesson_packs ||--o{ lessons : "pack_id"
+  lessons ||--o| lesson_evaluations : "1 por práctica"
+  lesson_evaluations ||--o{ lesson_evaluation_items : ""
+  students ||--o{ lesson_packs : ""
+  students ||--o{ charges : ""
+  charges ||--o{ payments : "charge_id"
+  charges ||--o| lesson_packs : "charge_id"
+  price_items ||--o{ charges : ""
+  price_items ||--o{ lesson_packs : ""
+  students ||--o{ payments : ""
+  students ||--o{ documents : ""
+  students ||--|| theory_access : ""
+  students ||--o{ theory_results : ""
+  students ||--o{ exams : ""
+  students ||--o{ waitlist_entries : ""
+  waitlist_offers ||--o{ waitlist_offer_recipients : ""
+  waitlist_entries ||--o{ waitlist_offer_recipients : ""
+  waitlist_offers ||--o| lessons : "filled_lesson_id"
+  waitlist_entries ||--o| lessons : "resulting_lesson_id"
+  messages ||--o{ waitlist_offer_recipients : "message_id"
+  message_templates ||--o{ messages : "template_id"
+  school_profile ||--|| school_settings : "singletons (id = 1)"
+```
+
+`audit_log` referencia genéricamente cualquier entidad (`entity` + `entity_id`) y a `profiles` (autor).
+
+**Mapa de IDs de `core/` → Postgres:** tabla = columna "Tabla" de `core/entities.md`; enum `ENUM-X` = tipo `x` en minúsculas (excepción: `ENUM-ROLE` → `user_role`). Ejemplo: `ENUM-LESSON_STATUS` → `public.lesson_status`.
+
+## 4. Decisiones de diseño (y por qué)
+
+1. **Una BD por autoescuela, sin `school_id`.** Aislamiento físico, imposible mezclar datos entre clientes. Coste: cada migración se aplica N veces (ver §9). `school_profile` y `school_settings` son singletons (`id smallint = 1` con `check`).
+2. **Enums como tipos Postgres** (no `text + check`): valores exactos de `core/enums.md`, validados en BD. Añadir un valor = migración `alter type … add value`.
+3. **Borrado lógico** (`deleted_at`) en todas las tablas; `authenticated` no tiene `DELETE` (solo `service_role`). Los índices únicos son parciales (`where deleted_at is null`) para poder reutilizar matrículas, códigos, etc.
+4. **Lo derivado no se guarda** (deuda, estado de cargo, créditos, progreso): vistas `v_*`. Excepción prevista por core: `lessons.consumes_credit`, resultado de cierre calculado por trigger (no editable a mano).
+5. **Dinero en céntimos (`integer`)**, EUR. `payments.amount_cents`: positivo salvo `method = 'refund'` (negativo, check).
+6. **Reglas de negocio en servidor, no en la UI.** `book_lesson`, `cancel_lesson`, `close_lesson`, `accept_waitlist_offer`… validan ventana de reserva, máximo de reservas, plazo de cancelación, disponibilidad, permiso del profesor, vehículo libre, solapamientos. Los solapamientos (profesor, vehículo, alumno) los garantiza un **exclusion constraint GiST**, a prueba de carreras. **Reservar no descuenta crédito**; `consumes_credit` se calcula al cerrar según `core/conventions.md`.
+7. **El agente IA no tiene camino propio.** Actúa con un JWT del alumno que firma el backend con el claim `actor_kind: "ai_agent"`; llama a las mismas funciones, con las mismas reglas, y queda marcado `ai_agent` en `lessons.booking_source` y `audit_log.actor_kind`. El cliente final no puede añadir claims a su JWT.
+8. **RLS solo separa roles y ámbitos** (`all`/`own`/`rel`), no autoescuelas. Donde un rol ve solo algunas columnas (notas internas, `token_hash`, `internal_notes`) **no accede a la tabla**: usa una vista (`v_my_student`, `v_instructor_students`, `v_my_evaluations`, `v_my_waitlist_offers`) o una función (`update_my_contact`). Es más seguro que confiar en que la UI no pida esa columna.
+9. **Tokens de lista de espera:** 244 bits aleatorios, en BD solo el hash SHA-256 (`token_hash`, columna no legible ni por staff), un solo uso, caducan con la oferta. El token en claro solo lo devuelve `create_waitlist_offer_recipient` una vez. Un token ajeno, repetido o inexistente devuelve `invalid`, sin revelar cuál.
+10. **Idempotencia de webhooks:** `payments.external_ref` y `messages.provider_message_id` son únicos → un webhook repetido no duplica.
+11. **Auditoría (`audit_log`) append-only**, incluso para el propietario (trigger). En tablas con datos personales (`profiles`, `students`) solo registra columnas no personales (rol, estado), y en `UPDATE` solo lo que cambia.
+12. **Sin lógica de WhatsApp en la BD.** Los eventos de `core/modules.md` (recordatorios, `welcome`, ofertas) los dispara el backend/n8n; la BD solo guarda `messages`. Excepción: al crear un alumno, un trigger crea sus documentos obligatorios (`missing`) y su `theory_access` (`pending`), porque es integridad de datos, no mensajería.
+
+## 5. Permisos (resumen; la verdad es `core/permissions.md`)
+
+| Rol | Acceso |
+|---|---|
+| **anon** | Nada. |
+| **director** | Todo, único que cambia roles/ajustes/precios/plantillas (campos), borra (lógico) y lee `audit_log`. Nunca puede dejar la BD sin director activo. |
+| **secretaria** | Operación completa; **no** ajustes, precios, roles, `audit_log`, ni borrado lógico de profesores/vehículos/incidencias/teoría/plantillas. Plantillas: solo `body`. Pagos: edita solo los creados hoy. |
+| **profesor** | Sus prácticas, su disponibilidad, sus incidencias, evaluaciones propias (editables 48 h), alumnos con prácticas suyas (vista sin notas). |
+| **alumno** | Solo lo suyo. No escribe en `lessons`: usa `book_lesson` / `cancel_lesson` / `accept_waitlist_offer`. |
+
+Todas las políticas, con su condición exacta, están listadas en [REFERENCE.md](REFERENCE.md#políticas-rls).
+
+## 6. Funciones y errores
+
+Funciones RPC (esquema `public`): `get_available_slots`, `book_lesson`, `cancel_lesson`, `close_lesson`, `create_waitlist_offer_recipient`, `accept_waitlist_offer`, `expire_waitlist_offers`, `update_my_contact`, `update_my_instructor_profile`.
+
+- Errores de **negocio**: SQLSTATE `CL001`, el **mensaje** es una clave estable: `slot_unavailable`, `outside_booking_window`, `max_active_bookings_reached`, `self_booking_disabled`, `slot_in_the_past`, `student_not_bookable`, `instructor_license_mismatch`, `no_vehicle_available`, `lesson_not_scheduled`, `lesson_already_started`, `lesson_not_started`, `lesson_already_closed`, `offer_not_open`, `charge_student_mismatch`, `last_director`… El frontend y el agente IA deben reaccionar a la clave, no al texto.
+- Errores de **permiso**: SQLSTATE `42501`.
+- `accept_waitlist_offer` no lanza error por perder la carrera: devuelve `result` ∈ `booked | too_late | expired | unavailable | invalid`.
+- `cancel_lesson` / `close_lesson` devuelven si la práctica **consume crédito**, para avisar al alumno.
+
+### Interpretaciones que he tenido que tomar (revisar)
+
+- **Cancelación "dentro/fuera de plazo"** (`core/conventions.md`): el texto es ambiguo. Implementado: cancelar con **menos** de `cancellation_notice_hours` de antelación = tardía → consume solo si `late_cancellation_consumes_credit`; con antelación suficiente → nunca consume.
+- **Reserva y vehículo:** se asigna uno libre del tipo que exige el permiso (B→coche…), prefiriendo el del profesor y la transmisión del alumno. Si el centro **no tiene** vehículos de ese tipo registrados, la práctica se crea sin vehículo (`vehicle_id` es nullable en core); si los tiene y ninguno está libre, `no_vehicle_available`.
+- **Personal (secretaría/director) puede reservar fuera de disponibilidad, ventana y límite de reservas** (override humano), pero nunca solapar. Alumno, agente IA y lista de espera tienen todas las reglas (la lista de espera no exige disponibilidad: la oferta ya es el hueco).
+- **Bono:** una reserva se vincula al bono con créditos libres descontando las prácticas ya reservadas (para no sobre-reservar). Sin bono = práctica suelta (se cobra con un cargo).
+
+## 7. Peticiones para `core/` (lo posee el otro Claude)
+
+No las he aplicado; son huecos o decisiones que `core/` debería recoger:
+
+1. `school_settings.business_hours`: core solo dice "por día de la semana". Implementado como `{"1":{"open":"09:00","close":"20:00"},…}` (clave = día ISO 1–7; día ausente = cerrado; `null` = sin restricción). Conviene fijarlo en `core/entities.md`.
+2. Restricciones añadidas que core no menciona: DNI único entre alumnos activos; `payments.external_ref` y `receipt_number` únicos; signo de importe según método; `documents.file_path = {student_id}/{document_id}`; un documento por tipo y alumno (salvo `other`); `messages` con exactamente un destinatario.
+3. `ENT-WOR`: la matriz dice "alumno `U own` vía token". Implementado como función `accept_waitlist_offer(token)`; el alumno no actualiza la tabla.
+4. `ENT-STU`: la matriz dice "R rel (sin `notes` de pago)"; `students.notes` no tiene notas de pago separadas. Implementado: el profesor no ve **ningún** campo `notes`, ni DNI, email ni dirección.
+5. `ENT-PAY`: "devoluciones = `method refund` con importe negativo" (contradice `>0`); implementado con check por método.
+
+## 8. Seguridad: lo que está hecho y lo que NO
+
+Hecho: RLS en las 26 tablas (test lo exige), `anon` sin permisos, sin `DELETE`, vistas para columnas sensibles, helpers de ámbito `SECURITY DEFINER` con `search_path` vacío, lógica interna del esquema `app` no ejecutable por clientes, guards contra escalada (rol, estado, firma de pagos, revisión de documentos, ruta de ficheros de otro alumno), auditoría inmutable, bucket de documentos privado (5 MB, pdf/jpeg/png, carpeta propia).
+
+**Límites conocidos / pendiente:**
+- **Falta la auditoría de seguridad de Opus** (obligatoria antes de integrar). Yo (Sonnet) no apruebo mi propio trabajo.
+- Los guards `app.is_service()` tratan como "backend" el rol `service_role` y las sesiones administrativas directas (`role = none/postgres`). La `service_role` key **no** debe llegar nunca al frontend ni al repo.
+- Las políticas RLS llaman a funciones por fila; con el volumen de una autoescuela es irrelevante, pero si hace falta se envuelven en `(select app.is_staff())` para cachear.
+- DNI y datos de contacto van en claro en columnas (cifrado en reposo lo da Supabase; cifrado por columna queda como decisión RGPD). Los certificados médicos solo viven en Storage privado. Plazos de conservación y borrado definitivo: **sin implementar**, a definir con el asesor RGPD.
+- Sin límite por alumno al apuntarse a la lista de espera (posible spam menor); sin MFA (es de Supabase Auth, no de la BD).
+- `profiles` se crea desde el backend (hace falta el usuario en `auth.users` antes); no hay trigger de alta automática.
+- Recordatorios/avisos y job de caducidad (`expire_waitlist_offers`) los lanza n8n/backend: no hay `pg_cron`.
+
+## 9. Cómo se cambia y se despliega
+
+Léase [WORKFLOW.md](WORKFLOW.md). Resumen: `core/` primero → migración nueva (nunca editar una ya mergeada, excepto en esta v1 antes del primer merge) → `scripts/db-test.sh` verde → PR. Para añadir una tabla: crearla, `select app.attach_updated_at('public.x')`, habilitar RLS + políticas + grants (el test `01_schema` falla si falta RLS o política), y regenerar REFERENCE.md.
+
+Con varias autoescuelas: se aplican las **mismas** migraciones en el mismo orden a cada instancia (`supabase db push --db-url …`), idealmente con una lista de instancias sin claves y una Action con aprobación manual.
+
+## 10. Pendiente de Pepe
+
+1. ¿Proyecto de staging en Supabase ya, o seguimos solo en local hasta tener la primera pantalla?
+2. ¿Quién aplica migraciones a producción: Pepe a mano o una GitHub Action con su aprobación?
+3. ¿Hay tablas creadas a mano en el proyecto Supabase "Clutch" que conservar? Si las hay: `supabase db pull` para compararlas antes de empezar limpio.

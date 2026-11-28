@@ -3,10 +3,13 @@
 #   1) crea un clúster temporal   2) stub de Supabase   3) aplica supabase/migrations/*.sql en orden
 #   4) carga supabase/seed.sql    5) ejecuta supabase/tests/*.sql
 # Salida: solo fallos y totales. Código de salida != 0 si algo falla.
-# Uso: scripts/db-test.sh [-v]     (-v = mostrar también cada PASS)
+# Uso: scripts/db-test.sh [-v] [--reference]
+#   -v          mostrar también cada PASS
+#   --reference regenerar docs/database/REFERENCE.md desde el esquema real
 set -uo pipefail
 cd "$(dirname "$0")/.."
-VERBOSE=0; [[ "${1:-}" == "-v" ]] && VERBOSE=1
+VERBOSE=0; REFERENCE=0
+for a in "$@"; do [[ $a == -v ]] && VERBOSE=1; [[ $a == --reference ]] && REFERENCE=1; done
 
 PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}
 [[ -x "$PGBIN/initdb" ]] || { echo "No encuentro Postgres (define PGBIN=/ruta/a/bin)"; exit 2; }
@@ -50,6 +53,11 @@ for f in "$TMP"/supabase/migrations/*.sql;     do run_file "$f" "migración $(ba
 echo "   $(ls supabase/migrations/*.sql | wc -l) migraciones aplicadas"
 run_file "$TMP/supabase/seed.sql" "seed.sql" || exit 1
 echo "   seed ficticio cargado"
+
+if [[ $REFERENCE -eq 1 ]]; then
+  cp "$ROOT/scripts/reference.sql" "$TMP/reference.sql"; chmod a+r "$TMP/reference.sql"
+  PSQL -f "$TMP/reference.sql" > "$TMP/REFERENCE.md" && cp "$TMP/REFERENCE.md" "$ROOT/docs/database/REFERENCE.md" && echo "   docs/database/REFERENCE.md regenerado"
+fi
 
 echo "== Tests =="
 for f in "$TMP"/supabase/tests/[0-9]*.sql; do

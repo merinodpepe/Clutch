@@ -23,6 +23,7 @@ select test.keep('doc', id) from public.documents where doc_type = 'medical_cert
 select test.throws($q$update public.documents set status = 'approved' where id = test.ref('doc',2)$q$, 'student_can_only_upload', 'alumno: no se auto-valida');
 select test.throws($q$update public.documents set status = 'uploaded', reviewed_by_profile_id = test.id('u_ana') where id = test.ref('doc',2)$q$, 'document_review_fields_locked', 'alumno: no falsea la revisión');
 select test.throws($q$update public.documents set status = 'uploaded', file_path = 'ruta/mal' where id = test.ref('doc',2)$q$, '23514', 'la ruta debe ser {student_id}/{document_id}');
+select test.throws($q$update public.documents set status = 'uploaded', file_path = test.id('s_beto')::text || '/' || test.ref('doc',2)::text where id = test.ref('doc',2)$q$, '23514', 'el alumno no puede apuntar a la carpeta de otro alumno');
 select test.affects($q$update public.documents set status = 'uploaded' where student_id = test.id('s_beto')$q$, 0, 'alumno: no toca documentos de otro');
 select test.is_true((select count(*) from public.documents where student_id = test.id('s_beto')) = 0, 'alumno: no ve documentos de otro');
 

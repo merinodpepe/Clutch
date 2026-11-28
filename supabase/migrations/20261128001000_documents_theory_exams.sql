@@ -15,7 +15,8 @@ create table public.documents (
   updated_at             timestamptz not null default now(),
   deleted_at             timestamptz,
   constraint documents_file_required check (status in ('missing','rejected') or file_path is not null),
-  constraint documents_path_shape check (file_path is null or file_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}$')
+  -- La ruta SIEMPRE es {student_id}/{document_id}: un alumno no puede apuntar a ficheros de otro.
+  constraint documents_path_shape check (file_path is null or file_path = student_id::text || '/' || id::text)
 );
 -- Un documento por tipo y alumno (salvo 'other', que admite varios)
 create unique index documents_student_type_key on public.documents (student_id, doc_type)
