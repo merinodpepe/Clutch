@@ -4,7 +4,7 @@ Fase 1: lista y propiedad de entidades. Fase 2 ampliará cada módulo con su det
 
 | ID | Módulo | Entidades propias | Lee además | Roles que lo usan | Prioridad |
 |---|---|---|---|---|---|
-| MOD-CFG | Configuración y usuarios | ENT-SCH, ENT-USR, ENT-SET, ENT-PRC, ENT-AUD | — | DIR, SEC (parcial) | P1 |
+| MOD-CFG | Configuración y usuarios | ENT-SCH, ENT-USR, ENT-SEC, ENT-SET, ENT-PRC, ENT-AUD | — | DIR, SEC (parcial) | P1 |
 | MOD-CRM | Alumnos e interesados | ENT-STU, ENT-LEA | ENT-INS, ENT-PCK, ENT-DOC | DIR, SEC, PRO (lectura), ALU (propio) | P1 (leads P2) |
 | MOD-STF | Profesores y vehículos | ENT-INS, ENT-VEH, ENT-VIN | ENT-LES | DIR, SEC, PRO (propio) | P1 (incidencias P2) |
 | MOD-AGE | Agenda, prácticas y reservas | ENT-AVA, ENT-LES | ENT-STU, ENT-INS, ENT-VEH, ENT-PCK, ENT-SET | DIR, SEC, PRO, ALU | P1 |

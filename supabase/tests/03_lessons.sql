@@ -131,10 +131,14 @@ select test.login(test.id('u_pro1'));
 select test.eq(public.close_lesson(test.ref('p',2), 'no_show'), false, 'no presentado con ajuste desactivado: no consume');
 select test.throws($q$select public.close_lesson(test.ref('l',3), 'completed')$q$, '42501', 'el profesor no cierra prácticas de otro profesor (ni sobre futuras)');
 select test.login(test.id('u_sec'));
-select test.throws($q$update public.lessons set status = 'scheduled' where id = test.ref('p',1)$q$, 'lesson_already_closed', 'secretaría no reabre prácticas cerradas');
+select test.affects($q$update public.lessons set status = 'scheduled' where id = test.ref('p',1)$q$, 1, 'secretaría puede reabrir una práctica cerrada (queda auditado)');
+select test.eq((select consumes_credit from public.lessons where id = test.ref('p',1)), null::boolean, 'al reabrir, consumes_credit vuelve a sin decidir');
+select test.login(test.id('u_pro1'));
+select test.affects($q$update public.lessons set status = 'no_show' where id = test.ref('p',2)$q$, 0, 'el profesor no actualiza prácticas directamente (sin política)');
+select test.login(test.id('u_sec'));
+select test.eq(public.close_lesson(test.ref('p',1), 'completed'), true, 'se vuelve a cerrar');
 select test.affects($q$update public.lessons set consumes_credit = false where id = test.ref('p',1)$q$, 1, 'edición manual de consumes_credit: se acepta la fila pero se ignora');
 select test.eq((select consumes_credit from public.lessons where id = test.ref('p',1)), true, 'consumes_credit no se puede editar a mano');
-select test.login(test.id('u_dir'));
 
 -- Plazo de cierre del profesor (PRO-004): 48 h desde starts_at; después, solo staff
 select test.as_service();

@@ -34,8 +34,8 @@ language sql stable security definer set search_path = '' as $$
   where p.id = auth.uid() and p.is_active and p.deleted_at is null
 $$;
 
-create function app.is_director()  returns boolean language sql stable set search_path = '' as $$ select coalesce(app.my_role() = 'director', false) $$;
-create function app.is_staff()     returns boolean language sql stable set search_path = '' as $$ select coalesce(app.my_role() in ('director','secretaria'), false) $$;
+-- is_staff = personal de gestión de la autoescuela = rol secretaria (el director está diferido; cuando exista, se amplía aquí).
+create function app.is_staff()     returns boolean language sql stable set search_path = '' as $$ select coalesce(app.my_role() = 'secretaria', false) $$;
 create function app.is_profesor()  returns boolean language sql stable set search_path = '' as $$ select coalesce(app.my_role() = 'profesor', false) $$;
 create function app.is_alumno()    returns boolean language sql stable set search_path = '' as $$ select coalesce(app.my_role() = 'alumno', false) $$;
 
@@ -44,6 +44,13 @@ language sql stable security definer set search_path = '' as $$
   select s.id from public.students s
   where s.profile_id = auth.uid() and s.deleted_at is null
     and app.my_role() = 'alumno'
+$$;
+
+create function app.my_secretary_id() returns uuid
+language sql stable security definer set search_path = '' as $$
+  select s.id from public.secretaries s
+  where s.profile_id = auth.uid() and s.deleted_at is null and s.is_active
+    and app.my_role() = 'secretaria'
 $$;
 
 create function app.my_instructor_id() returns uuid

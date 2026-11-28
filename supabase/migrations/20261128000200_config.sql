@@ -30,6 +30,20 @@ create table public.profiles (
 create unique index profiles_email_key on public.profiles (lower(email)) where deleted_at is null;
 create index profiles_role_idx on public.profiles (role) where deleted_at is null;
 
+-- ENT-SEC · secretaries (ficha de la persona de secretaría; 1–1 con profiles de rol 'secretaria')
+create table public.secretaries (
+  id          uuid primary key default gen_random_uuid(),
+  profile_id  uuid not null references public.profiles(id),
+  first_name  text not null,
+  last_name   text not null,
+  phone       text,
+  is_active   boolean not null default true,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  deleted_at  timestamptz
+);
+create unique index secretaries_profile_key on public.secretaries (profile_id) where deleted_at is null;
+
 -- ENT-SET · school_settings (singleton)
 create table public.school_settings (
   id                              smallint primary key default 1 check (id = 1),
@@ -117,6 +131,7 @@ create trigger audit_log_no_truncate before truncate on public.audit_log
   for each statement execute function app.audit_log_immutable();
 
 create trigger school_profile_updated_at before update on public.school_profile for each row execute function app.set_updated_at();
+create trigger secretaries_updated_at     before update on public.secretaries    for each row execute function app.set_updated_at();
 create trigger profiles_updated_at       before update on public.profiles       for each row execute function app.set_updated_at();
 create trigger school_settings_updated_at before update on public.school_settings for each row execute function app.set_updated_at();
 create trigger price_items_updated_at    before update on public.price_items    for each row execute function app.set_updated_at();

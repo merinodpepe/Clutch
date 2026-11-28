@@ -1,12 +1,12 @@
 -- seed.sql — DATOS 100 % FICTICIOS para local, tests y demo. NUNCA datos reales.
 -- Ids fijos para poder referenciarlos en los tests:
---   usuarios  a000…01 director · …02 secretaría · …11/…12 profesores · …21/…22/…23 alumnos
+--   usuarios  a000…02 secretaría 1 · …03 secretaría 2 · (…01 reservado al futuro director) · …11/…12 profesores · …21/…22/…23 alumnos
 --   profesores b000…01/02 · alumnos c000…01…04 · vehículos d000…01/02/03
 -- (En Supabase local, auth.users real exige más columnas para poder iniciar sesión; aquí solo nos
 --  interesa que exista la fila para las claves foráneas.)
 
 insert into auth.users (id, aud, role, email) values
- ('a0000000-0000-4000-8000-000000000001','authenticated','authenticated','director@demo.invalid'),
+ ('a0000000-0000-4000-8000-000000000003','authenticated','authenticated','secretaria2@demo.invalid'),
  ('a0000000-0000-4000-8000-000000000002','authenticated','authenticated','secretaria@demo.invalid'),
  ('a0000000-0000-4000-8000-000000000011','authenticated','authenticated','profe1@demo.invalid'),
  ('a0000000-0000-4000-8000-000000000012','authenticated','authenticated','profe2@demo.invalid'),
@@ -23,13 +23,17 @@ update public.school_settings set
 where id = 1;
 
 insert into public.profiles (id, role, full_name, email, phone) values
- ('a0000000-0000-4000-8000-000000000001','director',  'Dora Directora',   'director@demo.invalid',   '600000001'),
+ ('a0000000-0000-4000-8000-000000000003','secretaria','Sonia Secretaria','secretaria2@demo.invalid','600000003'),
  ('a0000000-0000-4000-8000-000000000002','secretaria','Sara Secretaria',  'secretaria@demo.invalid', '600000002'),
  ('a0000000-0000-4000-8000-000000000011','profesor',  'Pablo Profesor',   'profe1@demo.invalid',     '600000011'),
  ('a0000000-0000-4000-8000-000000000012','profesor',  'Paula Profesora',  'profe2@demo.invalid',     '600000012'),
  ('a0000000-0000-4000-8000-000000000021','alumno',    'Ana Alumna',       'alumno1@demo.invalid',    '600000021'),
  ('a0000000-0000-4000-8000-000000000022','alumno',    'Beto Alumno',      'alumno2@demo.invalid',    '600000022'),
  ('a0000000-0000-4000-8000-000000000023','alumno',    'Carla Alumna',     'alumno3@demo.invalid',    '600000023');
+
+insert into public.secretaries (id, profile_id, first_name, last_name, phone) values
+ ('a1000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000002','Sara','Secretaria','600000002'),
+ ('a1000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-000000000003','Sonia','Secretaria','600000003');
 
 insert into public.price_items (code, name, kind, amount_cents, lessons_included, license_type) values
  ('MATRICULA_B', 'Matrícula permiso B',       'enrollment',    25000, null, 'B'),

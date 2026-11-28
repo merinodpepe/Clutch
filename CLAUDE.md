@@ -4,7 +4,7 @@ Este repositorio contiene ÚNICAMENTE el proyecto **Clutch**. No mezclar código
 
 ## Qué es Clutch
 SaaS para autoescuelas en España. Plataforma web responsive tipo "campus virtual" con 4 roles sobre una única base de datos:
-- `director` — dueño/gerente. Control total de la autoescuela.
+- `director` — dueño/gerente. Control total de la autoescuela. **Diferido: no está en la BD v1** (decisión de Pepe, 2026-11-28); sus permisos los ejerce `secretaria` hasta que se añada.
 - `secretaria` — operación diaria: alumnos, pagos, agenda, documentación, avisos.
 - `profesor` — sus prácticas, disponibilidad, evaluaciones.
 - `alumno` — sus reservas, progreso, pagos, documentos, acceso a teoría.

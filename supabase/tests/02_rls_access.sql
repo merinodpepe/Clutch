@@ -39,8 +39,9 @@ select test.affects($q$update public.lessons set status = 'completed'$q$, 0, 'al
 select test.throws($q$delete from public.lessons$q$, '42501', 'alumno: no borra');
 select test.throws($q$select token_hash from public.waitlist_offer_recipients$q$, '42501', 'alumno: no lee token_hash');
 select test.affects($q$update public.profiles set full_name = 'Ana Renombrada', phone = '611111111' where id = test.id('u_ana')$q$, 1, 'alumno: edita nombre y teléfono propios');
-select test.throws($q$update public.profiles set role = 'director' where id = test.id('u_ana')$q$, 'only_director_can_change_roles', 'alumno: no se asciende a director');
-select test.throws($q$update public.profiles set is_active = false where id = test.id('u_ana')$q$, 'only_director_can_change_roles', 'alumno: no se desactiva');
+select test.throws($q$update public.profiles set role = 'secretaria' where id = test.id('u_ana')$q$, 'only_backend_can_change_roles', 'alumno: no se asciende a secretaría');
+select test.throws($q$update public.profiles set is_active = false where id = test.id('u_ana')$q$, 'cannot_change_account_status', 'alumno: no se desactiva');
+select test.rows($q$select 1 from public.secretaries$q$, 0, 'alumno: no ve la tabla de secretarias');
 select test.affects($q$update public.profiles set full_name = 'Hackeado' where id = test.id('u_beto')$q$, 0, 'alumno: no edita perfil ajeno');
 select test.throws($q$select public.expire_waitlist_offers()$q$, 'forbidden', 'alumno: no ejecuta expire_waitlist_offers');
 select test.throws($q$select public.create_waitlist_offer_recipient(gen_random_uuid(), gen_random_uuid())$q$, 'forbidden', 'alumno: no crea destinatarios de oferta');
@@ -83,26 +84,34 @@ select test.rows($q$select 1 from public.lesson_evaluations$q$, 0, 'profesora 2:
 -- ========== secretaría ==========
 select test.login(test.id('u_sec'));
 select test.rows($q$select 1 from public.students$q$, 4, 'secretaría: ve todos los alumnos');
-select test.rows($q$select 1 from public.audit_log$q$, 0, 'secretaría: sin acceso al audit log');
+select test.is_true((select count(*) from public.audit_log) > 0, 'secretaría: lee el audit log');
+select test.rows($q$select 1 from public.secretaries$q$, 2, 'secretaría: ve a su equipo (ENT-SEC)');
+select test.affects($q$update public.secretaries set phone = '699999999' where profile_id = test.id('u_sec')$q$, 1, 'secretaría: edita su propia ficha');
+select test.affects($q$update public.secretaries set phone = '1' where profile_id = test.id('u_sec2')$q$, 0, 'secretaría: no edita la ficha de otra secretaria');
+select test.throws($q$insert into public.secretaries (profile_id, first_name, last_name) values (test.id('u_pro1'), 'X', 'Y')$q$, '42501', 'secretaría: las altas de secretaría las hace el backend');
 select test.rows($q$select 1 from public.school_settings$q$, 1, 'secretaría: lee ajustes');
-select test.affects($q$update public.school_settings set booking_window_days = 7$q$, 0, 'secretaría: no cambia ajustes');
-select test.affects($q$update public.price_items set amount_cents = 1$q$, 0, 'secretaría: no cambia precios');
-select test.throws($q$update public.profiles set role = 'director' where id = test.id('u_sec')$q$, 'only_director_can_change_roles', 'secretaría: no se asciende');
-select test.throws($q$insert into public.profiles (id, role, full_name, email) values (gen_random_uuid(), 'director', 'Falso', 'f@demo.invalid')$q$, '42501', 'secretaría: no crea directores');
-select test.throws($q$update public.vehicles set deleted_at = now() where id = test.id('veh1')$q$, 'soft_delete_requires_director', 'secretaría: no borra vehículos (CRU, sin D)');
+select test.affects($q$update public.school_settings set booking_window_days = 7$q$, 1, 'secretaría: cambia ajustes');
+select test.affects($q$update public.price_items set amount_cents = 1$q$, 4, 'secretaría: gestiona precios');
+select test.throws($q$update public.profiles set role = 'alumno' where id = test.id('u_pro1')$q$, 'only_backend_can_change_roles', 'secretaría: no cambia roles (solo el backend)');
+select test.affects($q$update public.profiles set is_active = false where id = test.id('u_sec2')$q$, 0, 'secretaría: no desactiva a otra secretaria (RLS)');
+select test.affects($q$update public.profiles set is_active = false where id = test.id('u_pro2')$q$, 1, 'secretaría: desactiva a un profesor');
+select test.throws($q$insert into public.profiles (id, role, full_name, email) values (gen_random_uuid(), 'secretaria', 'Falsa', 'f@demo.invalid')$q$, '42501', 'secretaría: no crea otras secretarias');
+select test.affects($q$update public.vehicles set deleted_at = now() where id = test.id('veh1')$q$, 1, 'secretaría: da de baja (borrado lógico) vehículos');
 select test.affects($q$update public.vehicles set odometer_km = 43000 where id = test.id('veh1')$q$, 1, 'secretaría: edita vehículos');
 select test.affects($q$update public.message_templates set body = 'nuevo texto {{student_first_name}}' where code = 'lesson_reminder'$q$, 1, 'secretaría: edita el cuerpo de plantillas');
-select test.throws($q$update public.message_templates set is_active = false where code = 'lesson_reminder'$q$, 'secretaria_can_only_edit_template_body', 'secretaría: solo el cuerpo de plantillas');
+select test.affects($q$update public.message_templates set is_active = false where code = 'lesson_reminder'$q$, 1, 'secretaría: gestiona plantillas completas');
 select test.throws($q$select * from public.waitlist_offer_recipients where token_hash is not null$q$, '42501', 'secretaría: tampoco ve token_hash');
 
--- ========== director ==========
-select test.login(test.id('u_dir'));
-select test.is_true((select count(*) from public.audit_log) > 0, 'director: lee audit log');
-select test.affects($q$update public.school_settings set booking_window_days = 21$q$, 1, 'director: cambia ajustes');
-select test.affects($q$update public.profiles set role = 'secretaria' where id = test.id('u_sec')$q$, 1, 'director: cambia roles');
-select test.throws($q$update public.profiles set role = 'alumno' where id = test.id('u_dir')$q$, 'last_director', 'director: no puede dejar la escuela sin director');
-select test.throws($q$delete from public.students$q$, '42501', 'director: tampoco borra físicamente');
-select test.throws($q$update public.audit_log set action = 'x'$q$, '42501', 'director: no modifica el audit log (sin permiso)');
+-- ========== secretaría: protecciones propias ==========
+select test.login(test.id('u_sec'));
+select test.throws($q$delete from public.students$q$, '42501', 'secretaría: no borra físicamente');
+select test.throws($q$update public.audit_log set action = 'x'$q$, '42501', 'secretaría: no modifica el audit log (sin permiso)');
+select test.affects($q$update public.profiles set full_name = 'Sara Renombrada' where id = test.id('u_sec')$q$, 1, 'secretaría: edita su nombre');
+select test.throws($q$update public.profiles set is_active = false where id = test.id('u_sec')$q$, 'cannot_change_account_status', 'secretaría: no se desactiva a sí misma');
+select test.as_service();
+update public.profiles set is_active = false where id = test.id('u_sec2');
+select test.throws($q$update public.profiles set is_active = false where id = test.id('u_sec')$q$, 'last_secretary', 'service: no deja la escuela sin secretaría activa');
+select test.throws($q$update public.profiles set deleted_at = now() where id = test.id('u_sec')$q$, 'last_secretary', 'service: tampoco con borrado lógico');
 
 -- ========== service_role / superusuario ==========
 select test.reset();

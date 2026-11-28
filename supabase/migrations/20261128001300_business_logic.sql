@@ -10,52 +10,29 @@
 -- Triggers de integridad
 -- =========================================================
 
--- Evita cambios de rol/estado a quien no debe, y deja siempre al menos un director activo.
+-- Perfiles: nadie cambia su propio rol ni lo eleva; el rol solo lo fija el backend (service_role).
+-- Secretaría puede (des)activar a alumnos y profesores, no a otras secretarias ni a sí misma.
+-- Cada usuario edita solo nombre y teléfono propios. Siempre queda al menos una secretaria activa.
 create function app.guard_profiles() returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if tg_op = 'UPDATE' and not (app.is_service() or app.is_director()) then
-    if new.id <> old.id or new.role <> old.role or new.is_active <> old.is_active
-       or new.email <> old.email or new.deleted_at is distinct from old.deleted_at then
-      raise exception 'only_director_can_change_roles' using errcode = '42501';
+  if tg_op = 'UPDATE' and not app.is_service() then
+    if new.id <> old.id or new.role <> old.role or new.email <> old.email then
+      raise exception 'only_backend_can_change_roles' using errcode = '42501';
+    end if;
+    if (new.is_active <> old.is_active or new.deleted_at is distinct from old.deleted_at)
+       and not (app.is_staff() and old.role <> 'secretaria') then
+      raise exception 'cannot_change_account_status' using errcode = '42501';
     end if;
   end if;
-  if tg_op = 'UPDATE' and old.role = 'director'
-     and (new.role <> 'director' or not new.is_active or new.deleted_at is not null)
+  if tg_op = 'UPDATE' and old.role = 'secretaria'
+     and (not new.is_active or new.deleted_at is not null)
      and not exists (select 1 from public.profiles p
-                     where p.id <> old.id and p.role = 'director' and p.is_active and p.deleted_at is null) then
-    raise exception 'last_director' using errcode = 'CL001';
+                     where p.id <> old.id and p.role = 'secretaria' and p.is_active and p.deleted_at is null) then
+    raise exception 'last_secretary' using errcode = 'CL001';
   end if;
   return new;
 end $$;
 create trigger profiles_guard before update on public.profiles for each row execute function app.guard_profiles();
-
--- Borrado lógico reservado al director en las tablas indicadas (la secretaría tiene CRU, no D).
-create function app.guard_soft_delete() returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if new.deleted_at is distinct from old.deleted_at and not (app.is_service() or app.is_director()) then
-    raise exception 'soft_delete_requires_director' using errcode = '42501';
-  end if;
-  return new;
-end $$;
-create trigger instructors_guard_delete        before update on public.instructors        for each row execute function app.guard_soft_delete();
-create trigger vehicles_guard_delete           before update on public.vehicles           for each row execute function app.guard_soft_delete();
-create trigger vehicle_incidents_guard_delete  before update on public.vehicle_incidents  for each row execute function app.guard_soft_delete();
-create trigger theory_access_guard_delete      before update on public.theory_access      for each row execute function app.guard_soft_delete();
-create trigger theory_results_guard_delete     before update on public.theory_results     for each row execute function app.guard_soft_delete();
-create trigger message_templates_guard_delete  before update on public.message_templates  for each row execute function app.guard_soft_delete();
-create trigger price_items_guard_delete        before update on public.price_items        for each row execute function app.guard_soft_delete();
-
--- La secretaría solo puede editar el cuerpo de una plantilla.
-create function app.guard_templates() returns trigger language plpgsql security definer set search_path = '' as $$
-begin
-  if not (app.is_service() or app.is_director())
-     and (new.code <> old.code or new.channel <> old.channel or new.meta_template_name is distinct from old.meta_template_name
-          or new.is_active <> old.is_active) then
-    raise exception 'secretaria_can_only_edit_template_body' using errcode = '42501';
-  end if;
-  return new;
-end $$;
-create trigger message_templates_guard before update on public.message_templates for each row execute function app.guard_templates();
 
 -- Al dar de alta un alumno: documentos obligatorios en 'missing' y acceso a teoría en 'pending'.
 create function app.students_after_insert() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -84,10 +61,10 @@ begin
                             lpad(nextval('public.payments_receipt_seq')::text, 6, '0');
     end if;
   else
-    -- La secretaría puede corregir importe/método el mismo día (lo limita la política RLS); el resto, solo el director.
+    -- Importe/método/anulación: los corrige la secretaría (queda en audit_log). Autor, alumno y recibo no se tocan.
     if new.student_id <> old.student_id
        or new.registered_by_profile_id <> old.registered_by_profile_id or new.receipt_number is distinct from old.receipt_number then
-      if not (app.is_service() or app.is_director()) then
+      if not app.is_service() then
         raise exception 'payment_fields_locked' using errcode = '42501';
       end if;
     end if;
@@ -183,8 +160,8 @@ create function app.lessons_biu() returns trigger language plpgsql security defi
 begin
   if tg_op = 'UPDATE' then
     if new.status is distinct from old.status then
-      -- Una práctica cerrada solo la reabre/corrige el director (o el backend).
-      if old.status <> 'scheduled' and not (app.is_director() or app.is_service()) then
+      -- Una práctica cerrada solo la reabre/corrige la secretaría (o el backend); queda en audit_log.
+      if old.status <> 'scheduled' and not (app.is_staff() or app.is_service()) then
         raise exception 'lesson_already_closed' using errcode = '42501';
       end if;
     else
@@ -408,7 +385,7 @@ create function public.book_lesson(p_student_id uuid, p_instructor_id uuid, p_st
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare r public.user_role := app.my_role();
 begin
-  if r in ('director','secretaria') then
+  if r = 'secretaria' then
     return app.create_lesson(p_student_id, p_instructor_id, p_starts_at, p_vehicle_id, p_pickup_location,
                              r::text::public.booking_source, 'staff');
   elsif r = 'alumno' and p_student_id = app.my_student_id() then
@@ -426,7 +403,7 @@ declare r public.user_role := app.my_role(); l public.lessons; v_new public.less
 begin
   select * into l from public.lessons where id = p_lesson_id and deleted_at is null for update;
   if l.id is null then raise exception 'lesson_not_found' using errcode = 'CL001'; end if;
-  if r in ('director','secretaria') then v_new := 'cancelled_by_school';
+  if r = 'secretaria' then v_new := 'cancelled_by_school';
   elsif r = 'alumno' and l.student_id = app.my_student_id() then v_new := 'cancelled_by_student';
   else raise exception 'forbidden' using errcode = '42501';
   end if;
@@ -445,11 +422,11 @@ begin
   if p_status not in ('completed','no_show') then raise exception 'invalid_close_status' using errcode = 'CL001'; end if;
   select * into l from public.lessons where id = p_lesson_id and deleted_at is null for update;
   if l.id is null then raise exception 'lesson_not_found' using errcode = 'CL001'; end if;
-  if not (r in ('director','secretaria') or (r = 'profesor' and l.instructor_id = app.my_instructor_id())) then
+  if not (r = 'secretaria' or (r = 'profesor' and l.instructor_id = app.my_instructor_id())) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   if l.status <> 'scheduled' then raise exception 'lesson_not_scheduled' using errcode = 'CL001'; end if;
-  -- PRO-004: el profesor cierra desde starts_at hasta 48 h después; pasado el plazo, solo secretaría/director.
+  -- PRO-004: el profesor cierra desde starts_at hasta 48 h después; pasado el plazo, solo secretaría.
   if r = 'profesor' and l.starts_at + interval '48 hours' < now() then
     raise exception 'close_window_expired' using errcode = 'CL001';
   end if;
@@ -528,7 +505,7 @@ create function public.expire_waitlist_offers() returns integer
 language plpgsql security definer set search_path = '' as $$
 declare n integer;
 begin
-  if not (app.is_service() or app.is_director()) then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not (app.is_service() or app.is_staff()) then raise exception 'forbidden' using errcode = '42501'; end if;
   with exp as (
     update public.waitlist_offers set status = 'expired'
     where status = 'open' and expires_at <= now() and deleted_at is null returning id),
@@ -570,7 +547,7 @@ end $$;
 comment on function public.get_available_slots(timestamptz, timestamptz, uuid, uuid) is 'Huecos reservables en [from,to] (máx. 31 días). Alumno: solo los suyos (permiso, ventana de reserva). Staff: todos; p_student_id opcional filtra por permiso. Profesor: no permitido.';
 comment on function public.book_lesson(uuid, uuid, timestamptz, uuid, text) is 'Reserva una práctica validando todas las reglas. Alumno/IA: solo para sí mismo, con todas las reglas. Staff: sin ventana ni límite ni disponibilidad. No consume crédito. Devuelve el id de la práctica.';
 comment on function public.cancel_lesson(uuid, text) is 'Cancela una práctica programada y futura (alumno: la suya; staff: cualquiera). Devuelve si consume crédito.';
-comment on function public.close_lesson(uuid, public.lesson_status, integer) is 'Cierra una práctica ya empezada como completed o no_show (profesor: las suyas hasta 48 h tras starts_at, PRO-004; staff: todas, sin plazo). Devuelve si consume crédito.';
+comment on function public.close_lesson(uuid, public.lesson_status, integer) is 'Cierra una práctica ya empezada como completed o no_show (profesor: las suyas hasta 48 h tras starts_at, PRO-004; secretaría: todas, sin plazo). Devuelve si consume crédito.';
 comment on function public.create_waitlist_offer_recipient(uuid, uuid) is 'Staff/backend: avisa a una entrada de lista de espera de una oferta abierta. Devuelve el token EN CLARO una sola vez; en BD solo su hash.';
 comment on function public.accept_waitlist_offer(text) is 'Alumno (o backend) acepta una oferta con el token del enlace. Devuelve (result, lesson_id); result: booked | too_late | expired | unavailable | invalid.';
 comment on function public.expire_waitlist_offers() is 'Para el cron (service_role): caduca ofertas vencidas y devuelve a la cola a quienes no respondieron. Devuelve cuántas ofertas caducó.';

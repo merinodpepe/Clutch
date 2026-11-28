@@ -2,7 +2,7 @@
 
 Esquema PostgreSQL (pensado para Supabase) que implementa `core/`. Este documento explica **qué hay, por qué y cómo se usa**. Las columnas exactas de cada tabla están en [REFERENCE.md](REFERENCE.md) (generado del esquema real). El flujo de trabajo entre los dos Claude está en [WORKFLOW.md](WORKFLOW.md).
 
-> **Estado:** v1 completa y probada en un Postgres 16 efímero (277 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
+> **Estado:** v1 completa y probada en un Postgres 16 efímero (286 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
 
 ## 1. Cómo probarlo (30 segundos)
 
@@ -27,7 +27,7 @@ Necesita los binarios de Postgres 16 (`/usr/lib/postgresql/16/bin`, o `PGBIN=...
 | Migración | Contenido |
 |---|---|
 | `…000100_foundation` | Extensión `btree_gist`, esquema privado `app`, trigger `updated_at`, **33 enums** |
-| `…000200_config` | MOD-CFG: `school_profile`, `profiles`, `school_settings`, `price_items`, `message_templates`, `audit_log` |
+| `…000200_config` | MOD-CFG: `school_profile`, `profiles`, `secretaries`, `school_settings`, `price_items`, `message_templates`, `audit_log` |
 | `…000300_staff_vehicles` | MOD-STF: `vehicles`, `instructors`, `vehicle_incidents` |
 | `…000400_crm` | MOD-CRM: `leads`, `students` |
 | `…000500_payments` | MOD-PAY: `charges`, `lesson_packs`, `payments` |
@@ -45,10 +45,11 @@ Necesita los binarios de Postgres 16 (`/usr/lib/postgresql/16/bin`, o `PGBIN=...
 
 ## 3. Modelo (diagrama ER)
 
-Sin `school_id`: **cada autoescuela tiene su propia base de datos** (decisión de Pepe, 2026-11-28; ver `core/conventions.md`). Las 26 entidades de `core/entities.md` son 26 tablas, 1:1 (`ENT-SCH` → `school_profile`, singleton).
+Sin `school_id`: **cada autoescuela tiene su propia base de datos** (decisión de Pepe, 2026-11-28; ver `core/conventions.md`). Las 27 entidades de `core/entities.md` son 27 tablas, 1:1 (`ENT-SCH` → `school_profile`, singleton). Las **tres personas principales** tienen ficha propia ligada a su usuario: `secretaries` (Secretaría), `instructors` (Profesor) y `students` (Alumno).
 
 ```mermaid
 erDiagram
+  profiles ||--o| secretaries : "profile_id"
   profiles ||--o| students : "profile_id"
   profiles ||--o| instructors : "profile_id"
   leads ||--o| students : "lead_id / converted_student_id"
@@ -104,13 +105,14 @@ erDiagram
 
 ## 5. Permisos (resumen; la verdad es `core/permissions.md`)
 
-| Rol | Acceso |
-|---|---|
-| **anon** | Nada. |
-| **director** | Todo, único que cambia roles/ajustes/precios/plantillas (campos), borra (lógico) y lee `audit_log`. Nunca puede dejar la BD sin director activo. |
-| **secretaria** | Operación completa; **no** ajustes, precios, roles, `audit_log`, ni borrado lógico de profesores/vehículos/incidencias/teoría/plantillas. Plantillas: solo `body`. Pagos: edita solo los creados hoy. |
-| **profesor** | Sus prácticas, su disponibilidad, sus incidencias, evaluaciones propias (editables 48 h), alumnos con prácticas suyas (vista sin notas). |
-| **alumno** | Solo lo suyo. No escribe en `lessons`: usa `book_lesson` / `cancel_lesson` / `accept_waitlist_offer`. |
+> **Director: diferido.** Por decisión de Pepe (2026-11-28) el rol `director` no existe en la BD v1 (ni en `user_role` ni en `booking_source`). Se añadirá más adelante (`alter type user_role add value 'director'`, ampliar `app.is_staff()` y reintroducir sus límites). Mientras tanto, **la secretaría ejerce la gestión**.
+
+| Rol | Ficha | Acceso |
+|---|---|---|
+| **anon** | — | Nada. |
+| **secretaria** | `secretaries` | Gestión completa: alumnos, profesores, vehículos, pagos (corrige o anula cualquier pago, queda en `audit_log`), agenda, documentos, lista de espera, ajustes, precios, plantillas, borrado lógico y lectura del `audit_log`. Puede reabrir una práctica cerrada. Puede (des)activar cuentas de alumnos y profesores y dar de alta alumnos y profesores; **no** cambia roles ni da de alta/baja otras secretarias (lo hace el backend con `service_role`). Nunca se queda la BD sin una secretaria activa (`last_secretary`). |
+| **profesor** | `instructors` | Sus prácticas, su disponibilidad, sus incidencias, evaluaciones propias (editables 48 h), alumnos con prácticas suyas (vista sin notas). Cierra sus prácticas hasta 48 h tras `starts_at`. |
+| **alumno** | `students` | Solo lo suyo. No escribe en `lessons`: usa `book_lesson` / `cancel_lesson` / `accept_waitlist_offer`. |
 
 Todas las políticas, con su condición exacta, están listadas en [REFERENCE.md](REFERENCE.md#políticas-rls).
 
@@ -118,7 +120,7 @@ Todas las políticas, con su condición exacta, están listadas en [REFERENCE.md
 
 Funciones RPC (esquema `public`): `get_available_slots`, `book_lesson`, `cancel_lesson`, `close_lesson`, `create_waitlist_offer_recipient`, `accept_waitlist_offer`, `expire_waitlist_offers`, `update_my_contact`, `update_my_instructor_profile`.
 
-- Errores de **negocio**: SQLSTATE `CL001`, el **mensaje** es una clave estable: `slot_unavailable`, `outside_booking_window`, `max_active_bookings_reached`, `self_booking_disabled`, `slot_in_the_past`, `student_not_bookable`, `instructor_license_mismatch`, `no_vehicle_available`, `lesson_not_scheduled`, `close_window_expired`, `lesson_already_started`, `lesson_not_started`, `lesson_already_closed`, `offer_not_open`, `charge_student_mismatch`, `last_director`… El frontend y el agente IA deben reaccionar a la clave, no al texto.
+- Errores de **negocio**: SQLSTATE `CL001`, el **mensaje** es una clave estable: `slot_unavailable`, `outside_booking_window`, `max_active_bookings_reached`, `self_booking_disabled`, `slot_in_the_past`, `student_not_bookable`, `instructor_license_mismatch`, `no_vehicle_available`, `lesson_not_scheduled`, `close_window_expired`, `last_secretary`, `lesson_already_started`, `lesson_not_started`, `lesson_already_closed`, `offer_not_open`, `charge_student_mismatch`… El frontend y el agente IA deben reaccionar a la clave, no al texto.
 - Errores de **permiso**: SQLSTATE `42501`.
 - `accept_waitlist_offer` no lanza error por perder la carrera: devuelve `result` ∈ `booked | too_late | expired | unavailable | invalid`.
 - `cancel_lesson` / `close_lesson` devuelven si la práctica **consume crédito**, para avisar al alumno.
@@ -127,7 +129,7 @@ Funciones RPC (esquema `public`): `get_available_slots`, `book_lesson`, `cancel_
 
 - **Cancelación "dentro/fuera de plazo"** (`core/conventions.md`): el texto es ambiguo. Implementado: cancelar con **menos** de `cancellation_notice_hours` de antelación = tardía → consume solo si `late_cancellation_consumes_credit`; con antelación suficiente → nunca consume.
 - **Reserva y vehículo:** se asigna uno libre del tipo que exige el permiso (B→coche…), prefiriendo el del profesor y la transmisión del alumno. Si el centro **no tiene** vehículos de ese tipo registrados, la práctica se crea sin vehículo (`vehicle_id` es nullable en core); si los tiene y ninguno está libre, `no_vehicle_available`.
-- **Personal (secretaría/director) puede reservar fuera de disponibilidad, ventana y límite de reservas** (override humano), pero nunca solapar. Alumno, agente IA y lista de espera tienen todas las reglas (la lista de espera no exige disponibilidad: la oferta ya es el hueco).
+- **La secretaría puede reservar fuera de disponibilidad, ventana y límite de reservas** (override humano), pero nunca solapar. Alumno, agente IA y lista de espera tienen todas las reglas (la lista de espera no exige disponibilidad: la oferta ya es el hueco).
 - **Bono:** una reserva se vincula al bono con créditos libres descontando las prácticas ya reservadas (para no sobre-reservar). Sin bono = práctica suelta (se cobra con un cargo).
 
 ## 7. Peticiones para `core/` (lo posee el otro Claude)
@@ -158,7 +160,7 @@ Esa rama (otro intento de esquema v1, ya sin cambios) detectó los mismos huecos
 
 ## 8. Seguridad: lo que está hecho y lo que NO
 
-Hecho: RLS en las 26 tablas (test lo exige), `anon` sin permisos, sin `DELETE`, vistas para columnas sensibles, helpers de ámbito `SECURITY DEFINER` con `search_path` vacío, lógica interna del esquema `app` no ejecutable por clientes, guards contra escalada (rol, estado, firma de pagos, revisión de documentos, ruta de ficheros de otro alumno), auditoría inmutable, bucket de documentos privado (5 MB, pdf/jpeg/png, carpeta propia).
+Hecho: RLS en las 27 tablas (test lo exige), `anon` sin permisos, sin `DELETE`, vistas para columnas sensibles, helpers de ámbito `SECURITY DEFINER` con `search_path` vacío, lógica interna del esquema `app` no ejecutable por clientes, guards contra escalada (rol, estado, firma de pagos, revisión de documentos, ruta de ficheros de otro alumno), auditoría inmutable, bucket de documentos privado (5 MB, pdf/jpeg/png, carpeta propia).
 
 **Límites conocidos / pendiente:**
 - **Falta la auditoría de seguridad de Opus** (obligatoria antes de integrar). Yo (Sonnet) no apruebo mi propio trabajo.
@@ -194,7 +196,7 @@ await supabase.from('v_student_balance').select('*');    // deuda en céntimos
 
 **Backend / n8n (`service_role`):** solo para tareas del sistema: crear usuarios y perfiles, `create_waitlist_offer_recipient` (para construir el enlace con el token), `expire_waitlist_offers` (cron cada minuto), insertar `messages` y procesar webhooks (idempotentes por `provider_message_id` / `external_ref`).
 
-**Alta de una autoescuela nueva:** (1) proyecto Supabase en la UE; (2) aplicar todas las migraciones; (3) crear el usuario director en Auth y su fila en `profiles` (rol `director`); (4) insertar `school_profile` (id 1) y editar `school_settings` (ya existe con valores por defecto); (5) cargar `price_items` y `message_templates`. **No cargar `seed.sql` en producción.**
+**Alta de una autoescuela nueva:** (1) proyecto Supabase en la UE; (2) aplicar todas las migraciones; (3) con `service_role`: crear el usuario de la primera secretaria en Auth y sus filas en `profiles` (rol `secretaria`) y `secretaries`; (4) insertar `school_profile` (id 1) y editar `school_settings` (ya existe con valores por defecto); (5) cargar `price_items` y `message_templates`. **No cargar `seed.sql` en producción.**
 
 **Añadir una tabla** (checklist): `core/entities.md` → migración (columnas estándar, `select app.attach_updated_at(...)`, índices en FKs) → `enable row level security` + políticas + grants → vista/función si hay columnas restringidas → tests en `supabase/tests/` → `scripts/db-test.sh --reference`. El test `01_schema` falla si falta RLS, política o índice de FK.
 

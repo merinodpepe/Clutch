@@ -18,7 +18,7 @@ revoke all on all functions in schema public from public, anon;
 revoke all on all functions in schema app    from public, anon;
 
 grant select, insert, update on all tables in schema public to authenticated;
-revoke insert, update on public.audit_log from authenticated;                   -- solo lectura (director)
+revoke insert, update on public.audit_log from authenticated;                   -- solo lectura (secretaría)
 revoke all on public.waitlist_offer_recipients from authenticated;              -- sin token_hash
 grant select (id, offer_id, entry_id, message_id, status, responded_at, created_at, updated_at, deleted_at)
   on public.waitlist_offer_recipients to authenticated;
@@ -31,7 +31,7 @@ grant usage on sequence public.payments_receipt_seq to authenticated;
 -- aunque algún día se añadiera `app` a los esquemas expuestos de la API.
 grant execute on all functions in schema app to service_role;
 grant execute on function
-  app.jwt_claim(text), app.is_service(), app.actor_kind(), app.my_role(), app.is_director(), app.is_staff(),
+  app.jwt_claim(text), app.is_service(), app.actor_kind(), app.my_role(), app.is_staff(), app.my_secretary_id(),
   app.is_profesor(), app.is_alumno(), app.my_student_id(), app.my_instructor_id(),
   app.instructor_has_student(uuid), app.can_read_student(uuid), app.school_tz(), app.school_today(),
   app.evaluation_is_mine(uuid), app.evaluation_is_editable_by_me(uuid), app.evaluation_is_by_me(uuid)
@@ -57,30 +57,36 @@ begin
   end loop;
 end $$;
 
--- ---------- ENT-SCH school_profile · ENT-SET school_settings (R staff; U director; resto por v_school_*) ----------
+-- ---------- ENT-SCH school_profile · ENT-SET school_settings (R y U secretaría; resto por v_school_*) ----------
 create policy school_profile_select  on public.school_profile  for select to authenticated using (app.is_staff());
-create policy school_profile_insert  on public.school_profile  for insert to authenticated with check (app.is_director());
-create policy school_profile_update  on public.school_profile  for update to authenticated using (app.is_director()) with check (app.is_director());
+create policy school_profile_insert  on public.school_profile  for insert to authenticated with check (app.is_staff());
+create policy school_profile_update  on public.school_profile  for update to authenticated using (app.is_staff()) with check (app.is_staff());
 create policy school_settings_select on public.school_settings for select to authenticated using (app.is_staff());
-create policy school_settings_update on public.school_settings for update to authenticated using (app.is_director()) with check (app.is_director());
+create policy school_settings_update on public.school_settings for update to authenticated using (app.is_staff()) with check (app.is_staff());
 
 -- ---------- ENT-USR profiles ----------
 create policy profiles_select on public.profiles for select to authenticated
   using (app.is_staff() or id = auth.uid());
 create policy profiles_insert on public.profiles for insert to authenticated
-  with check (app.is_director() or (app.my_role() = 'secretaria' and role in ('alumno','profesor')));
+  with check (app.is_staff() and role in ('alumno','profesor'));    -- las secretarias las da de alta el backend
 create policy profiles_update on public.profiles for update to authenticated
-  using (app.is_director() or id = auth.uid()) with check (app.is_director() or id = auth.uid());
+  using (id = auth.uid() or (app.is_staff() and role <> 'secretaria'))
+  with check (id = auth.uid() or (app.is_staff() and role <> 'secretaria'));
+
+-- ---------- ENT-SEC secretaries (altas y bajas: backend; la secretaría ve a su equipo y edita su propia ficha)
+create policy secretaries_select on public.secretaries for select to authenticated using (app.is_staff());
+create policy secretaries_update on public.secretaries for update to authenticated
+  using (profile_id = auth.uid() and app.is_staff()) with check (profile_id = auth.uid() and app.is_staff());
 
 -- ---------- ENT-PRC price_items ----------
 create policy price_items_select on public.price_items for select to authenticated
   using (app.is_staff() or (app.is_alumno() and is_active and deleted_at is null));
-create policy price_items_insert on public.price_items for insert to authenticated with check (app.is_director());
-create policy price_items_update on public.price_items for update to authenticated using (app.is_director()) with check (app.is_director());
+create policy price_items_insert on public.price_items for insert to authenticated with check (app.is_staff());
+create policy price_items_update on public.price_items for update to authenticated using (app.is_staff()) with check (app.is_staff());
 
 -- ---------- ENT-TPL message_templates ----------
 create policy message_templates_select on public.message_templates for select to authenticated using (app.is_staff());
-create policy message_templates_insert on public.message_templates for insert to authenticated with check (app.is_director());
+create policy message_templates_insert on public.message_templates for insert to authenticated with check (app.is_staff());
 create policy message_templates_update on public.message_templates for update to authenticated using (app.is_staff()) with check (app.is_staff());
 
 -- ---------- ENT-STU students · ENT-LEA leads (solo staff; el resto por v_my_student / v_instructor_students) ----------
@@ -143,20 +149,19 @@ create policy waitlist_recipients_select on public.waitlist_offer_recipients for
 create policy evaluations_select on public.lesson_evaluations for select to authenticated
   using (app.is_staff() or (instructor_id = app.my_instructor_id() and deleted_at is null));
 create policy evaluations_insert on public.lesson_evaluations for insert to authenticated
-  with check (app.is_director() or instructor_id = app.my_instructor_id());
+  with check (instructor_id = app.my_instructor_id());
 create policy evaluations_update on public.lesson_evaluations for update to authenticated
-  using (app.is_director()
-         or (instructor_id = app.my_instructor_id()
-             and exists (select 1 from public.lessons l where l.id = lesson_id and l.ends_at + interval '48 hours' > now())))
-  with check (app.is_director() or instructor_id = app.my_instructor_id());
+  using (instructor_id = app.my_instructor_id()
+         and exists (select 1 from public.lessons l where l.id = lesson_id and l.ends_at + interval '48 hours' > now()))
+  with check (instructor_id = app.my_instructor_id());
 
 create policy evaluation_items_select on public.lesson_evaluation_items for select to authenticated
   using (app.is_staff() or app.evaluation_is_mine(evaluation_id));
 create policy evaluation_items_insert on public.lesson_evaluation_items for insert to authenticated
-  with check (app.is_director() or app.evaluation_is_by_me(evaluation_id));
+  with check (app.evaluation_is_by_me(evaluation_id));
 create policy evaluation_items_update on public.lesson_evaluation_items for update to authenticated
-  using (app.is_director() or app.evaluation_is_editable_by_me(evaluation_id))
-  with check (app.is_director() or app.evaluation_is_by_me(evaluation_id));
+  using (app.evaluation_is_editable_by_me(evaluation_id))
+  with check (app.evaluation_is_by_me(evaluation_id));
 
 -- ---------- ENT-PCK / CHG / PAY pagos ----------
 create policy packs_select on public.lesson_packs for select to authenticated
@@ -173,11 +178,9 @@ create policy charges_update on public.charges for update to authenticated using
 create policy payments_select on public.payments for select to authenticated
   using (app.is_staff() or (student_id = app.my_student_id() and deleted_at is null));
 create policy payments_insert on public.payments for insert to authenticated with check (app.is_staff());
--- Director: siempre. Secretaría: solo pagos creados hoy (zona horaria de la autoescuela).
+-- Secretaría corrige/anula cualquier pago (queda en audit_log). Con Director futuro: limitar a "mismo día" y exigir motivo.
 create policy payments_update on public.payments for update to authenticated
-  using (app.is_director() or (app.my_role() = 'secretaria'
-         and (created_at at time zone app.school_tz())::date = app.school_today()))
-  with check (app.is_director() or app.my_role() = 'secretaria');
+  using (app.is_staff()) with check (app.is_staff());
 
 -- ---------- ENT-DOC documentos ----------
 create policy documents_select on public.documents for select to authenticated
@@ -219,8 +222,8 @@ create policy messages_insert on public.messages for insert to authenticated
                   and sent_by_profile_id = auth.uid() and recipient_profile_id is not null));
 create policy messages_update on public.messages for update to authenticated using (app.is_staff()) with check (app.is_staff());
 
--- ---------- ENT-AUD audit_log (R director; escribe solo el trigger) ----------
-create policy audit_log_select on public.audit_log for select to authenticated using (app.is_director());
+-- ---------- ENT-AUD audit_log (R secretaría; escribe solo el trigger) ----------
+create policy audit_log_select on public.audit_log for select to authenticated using (app.is_staff());
 
 -- ---------- Vistas: acceso solo a usuarios autenticados ----------
 do $$

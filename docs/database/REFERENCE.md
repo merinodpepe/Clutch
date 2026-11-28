@@ -527,19 +527,35 @@
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `deleted_at` | timestamp with time zone | sí |  |  |
 
+## ENT-SEC · `secretaries`
+
+| Columna | Tipo | Null | Por defecto | Referencia / nota |
+|---|---|---|---|---|
+| `id` | uuid | no | `gen_random_uuid()` |  PK |
+| `profile_id` | uuid | no |  | → `profiles` |
+| `first_name` | text | no |  |  |
+| `last_name` | text | no |  |  |
+| `phone` | text | sí |  |  |
+| `is_active` | boolean | no | `true` |  |
+| `created_at` | timestamp with time zone | no | `now()` |  |
+| `updated_at` | timestamp with time zone | no | `now()` |  |
+| `deleted_at` | timestamp with time zone | sí |  |  |
+
+**Índices únicos parciales:** `secretaries_profile_key`
+
 ## Enums (tipos Postgres)
 
 | Tipo | Valores |
 |---|---|
 | `actor_kind` | `user`, `system`, `ai_agent` |
 | `availability_kind` | `recurring`, `extra`, `block` |
-| `booking_source` | `secretaria`, `director`, `profesor`, `alumno_portal`, `waitlist`, `ai_agent` |
+| `booking_source` | `secretaria`, `profesor`, `alumno_portal`, `waitlist`, `ai_agent` |
 | `channel` | `whatsapp`, `email`, `sms`, `in_app`, `internal` |
 | `charge_concept` | `enrollment`, `pack`, `single_lesson`, `exam_fee`, `theory_access`, `late_cancellation_fee`, `other` |
 | `charge_status` | `pending`, `partially_paid`, `paid`, `overdue` |
 | `document_status` | `missing`, `uploaded`, `approved`, `rejected`, `expired` |
 | `document_type` | `id_document`, `medical_certificate`, `dgt_fee_receipt`, `photo`, `enrollment_contract`, `previous_license`, `other` |
-| `entity_ref` | `sch`, `usr`, `set`, `prc`, `tpl`, `stu`, `lea`, `ins`, `veh`, `vin`, `ava`, `les`, `wai`, `wof`, `wor`, `eva`, `evi`, `pck`, `chg`, `pay`, `doc`, `tha`, `thr`, `exa`, `msg` |
+| `entity_ref` | `sch`, `usr`, `set`, `prc`, `tpl`, `stu`, `lea`, `ins`, `veh`, `vin`, `ava`, `les`, `wai`, `wof`, `wor`, `eva`, `evi`, `pck`, `chg`, `pay`, `doc`, `tha`, `thr`, `exa`, `msg`, `sec` |
 | `exam_result` | `pending`, `passed`, `failed`, `not_presented` |
 | `exam_type` | `theory`, `practical` |
 | `incident_kind` | `breakdown`, `damage`, `fuel`, `cleaning`, `other` |
@@ -557,7 +573,7 @@
 | `theory_access_status` | `pending`, `active`, `suspended` |
 | `theory_source` | `manual`, `import`, `api` |
 | `transmission` | `manual`, `automatic` |
-| `user_role` | `director`, `secretaria`, `profesor`, `alumno` |
+| `user_role` | `secretaria`, `profesor`, `alumno` |
 | `vehicle_status` | `available`, `in_maintenance`, `inactive` |
 | `vehicle_type` | `car`, `motorcycle`, `truck`, `bus`, `other` |
 | `waitlist_assignment` | `first_come`, `priority_order` |
@@ -590,7 +606,7 @@
 | `accept_waitlist_offer(p_token text)` | `TABLE(result text, lesson_id uuid)` | Alumno (o backend) acepta una oferta con el token del enlace. Devuelve (result, lesson_id); result: booked \| too_late \| expired \| unavailable \| invalid. |
 | `book_lesson(p_student_id uuid, p_instructor_id uuid, p_starts_at timestamp with time zone, p_vehicle_id uuid DEFAULT NULL::uuid, p_pickup_location text DEFAULT NULL::text)` | `uuid` | Reserva una práctica validando todas las reglas. Alumno/IA: solo para sí mismo, con todas las reglas. Staff: sin ventana ni límite ni disponibilidad. No consume crédito. Devuelve el id de la práctica. |
 | `cancel_lesson(p_lesson_id uuid, p_reason text DEFAULT NULL::text)` | `boolean` | Cancela una práctica programada y futura (alumno: la suya; staff: cualquiera). Devuelve si consume crédito. |
-| `close_lesson(p_lesson_id uuid, p_status lesson_status, p_late_minutes integer DEFAULT NULL::integer)` | `boolean` | Cierra una práctica ya empezada como completed o no_show (profesor: las suyas hasta 48 h tras starts_at, PRO-004; staff: todas, sin plazo). Devuelve si consume crédito. |
+| `close_lesson(p_lesson_id uuid, p_status lesson_status, p_late_minutes integer DEFAULT NULL::integer)` | `boolean` | Cierra una práctica ya empezada como completed o no_show (profesor: las suyas hasta 48 h tras starts_at, PRO-004; secretaría: todas, sin plazo). Devuelve si consume crédito. |
 | `create_waitlist_offer_recipient(p_offer_id uuid, p_entry_id uuid)` | `text` | Staff/backend: avisa a una entrada de lista de espera de una oferta abierta. Devuelve el token EN CLARO una sola vez; en BD solo su hash. |
 | `expire_waitlist_offers()` | `integer` | Para el cron (service_role): caduca ofertas vencidas y devuelve a la cola a quienes no respondieron. Devuelve cuántas ofertas caducó. |
 | `get_available_slots(p_from timestamp with time zone, p_to timestamp with time zone, p_student_id uuid DEFAULT NULL::uuid, p_instructor_id uuid DEFAULT NULL::uuid)` | `TABLE(instructor_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone)` | Huecos reservables en [from,to] (máx. 31 días). Alumno: solo los suyos (permiso, ventana de reserva). Staff: todos; p_student_id opcional filtra por permiso. Profesor: no permitido. |
@@ -601,7 +617,7 @@
 
 | Tabla | Política | Operación | Quién |
 |---|---|---|---|
-| `audit_log` | `audit_log_select` | SELECT | `app.is_director()` |
+| `audit_log` | `audit_log_select` | SELECT | `app.is_staff()` |
 | `charges` | `charges_insert` | INSERT | `app.is_staff()` |
 | `charges` | `charges_select` | SELECT | `(app.is_staff() OR ((student_id = app.my_student_id()) AND (deleted_at IS NULL)))` |
 | `charges` | `charges_update` | UPDATE | `app.is_staff()` |
@@ -620,21 +636,21 @@
 | `leads` | `leads_insert` | INSERT | `app.is_staff()` |
 | `leads` | `leads_select` | SELECT | `app.is_staff()` |
 | `leads` | `leads_update` | UPDATE | `app.is_staff()` |
-| `lesson_evaluation_items` | `evaluation_items_insert` | INSERT | `(app.is_director() OR app.evaluation_is_by_me(evaluation_id))` |
+| `lesson_evaluation_items` | `evaluation_items_insert` | INSERT | `app.evaluation_is_by_me(evaluation_id)` |
 | `lesson_evaluation_items` | `evaluation_items_select` | SELECT | `(app.is_staff() OR app.evaluation_is_mine(evaluation_id))` |
-| `lesson_evaluation_items` | `evaluation_items_update` | UPDATE | `(app.is_director() OR app.evaluation_is_editable_by_me(evaluation_id))` |
-| `lesson_evaluations` | `evaluations_insert` | INSERT | `(app.is_director() OR (instructor_id = app.my_instructor_id()))` |
+| `lesson_evaluation_items` | `evaluation_items_update` | UPDATE | `app.evaluation_is_editable_by_me(evaluation_id)` |
+| `lesson_evaluations` | `evaluations_insert` | INSERT | `(instructor_id = app.my_instructor_id())` |
 | `lesson_evaluations` | `evaluations_select` | SELECT | `(app.is_staff() OR ((instructor_id = app.my_instructor_id()) AND (deleted_at IS NULL)))` |
-| `lesson_evaluations` | `evaluations_update` | UPDATE | `(app.is_director() OR ((instructor_id = app.my_instructor_id()) AND (EXISTS ( SELECT 1
+| `lesson_evaluations` | `evaluations_update` | UPDATE | `((instructor_id = app.my_instructor_id()) AND (EXISTS ( SELECT 1
    FROM lessons l
-  WHERE ((l.id = lesson_evaluations.lesson_id) AND ((l.ends_at + '48:00:00'::interval) > now()))))))` |
+  WHERE ((l.id = lesson_evaluations.lesson_id) AND ((l.ends_at + '48:00:00'::interval) > now())))))` |
 | `lesson_packs` | `packs_insert` | INSERT | `app.is_staff()` |
 | `lesson_packs` | `packs_select` | SELECT | `(app.is_staff() OR ((deleted_at IS NULL) AND ((student_id = app.my_student_id()) OR (app.is_profesor() AND app.instructor_has_student(student_id)))))` |
 | `lesson_packs` | `packs_update` | UPDATE | `app.is_staff()` |
 | `lessons` | `lessons_insert` | INSERT | `app.is_staff()` |
 | `lessons` | `lessons_select` | SELECT | `(app.is_staff() OR ((deleted_at IS NULL) AND ((instructor_id = app.my_instructor_id()) OR (student_id = app.my_student_id()))))` |
 | `lessons` | `lessons_update` | UPDATE | `app.is_staff()` |
-| `message_templates` | `message_templates_insert` | INSERT | `app.is_director()` |
+| `message_templates` | `message_templates_insert` | INSERT | `app.is_staff()` |
 | `message_templates` | `message_templates_select` | SELECT | `app.is_staff()` |
 | `message_templates` | `message_templates_update` | UPDATE | `app.is_staff()` |
 | `messages` | `messages_insert` | INSERT | `(app.is_staff() OR (app.is_profesor() AND (channel = 'internal'::channel) AND (direction = 'outbound'::message_direction) AND (sent_by_profile_id = auth.uid()) AND (recipient_profile_id IS NOT NULL)))` |
@@ -642,18 +658,20 @@
 | `messages` | `messages_update` | UPDATE | `app.is_staff()` |
 | `payments` | `payments_insert` | INSERT | `app.is_staff()` |
 | `payments` | `payments_select` | SELECT | `(app.is_staff() OR ((student_id = app.my_student_id()) AND (deleted_at IS NULL)))` |
-| `payments` | `payments_update` | UPDATE | `(app.is_director() OR ((app.my_role() = 'secretaria'::user_role) AND (((created_at AT TIME ZONE app.school_tz()))::date = app.school_today())))` |
-| `price_items` | `price_items_insert` | INSERT | `app.is_director()` |
+| `payments` | `payments_update` | UPDATE | `app.is_staff()` |
+| `price_items` | `price_items_insert` | INSERT | `app.is_staff()` |
 | `price_items` | `price_items_select` | SELECT | `(app.is_staff() OR (app.is_alumno() AND is_active AND (deleted_at IS NULL)))` |
-| `price_items` | `price_items_update` | UPDATE | `app.is_director()` |
-| `profiles` | `profiles_insert` | INSERT | `(app.is_director() OR ((app.my_role() = 'secretaria'::user_role) AND (role = ANY (ARRAY['alumno'::user_role, 'profesor'::user_role]))))` |
+| `price_items` | `price_items_update` | UPDATE | `app.is_staff()` |
+| `profiles` | `profiles_insert` | INSERT | `(app.is_staff() AND (role = ANY (ARRAY['alumno'::user_role, 'profesor'::user_role])))` |
 | `profiles` | `profiles_select` | SELECT | `(app.is_staff() OR (id = auth.uid()))` |
-| `profiles` | `profiles_update` | UPDATE | `(app.is_director() OR (id = auth.uid()))` |
-| `school_profile` | `school_profile_insert` | INSERT | `app.is_director()` |
+| `profiles` | `profiles_update` | UPDATE | `((id = auth.uid()) OR (app.is_staff() AND (role <> 'secretaria'::user_role)))` |
+| `school_profile` | `school_profile_insert` | INSERT | `app.is_staff()` |
 | `school_profile` | `school_profile_select` | SELECT | `app.is_staff()` |
-| `school_profile` | `school_profile_update` | UPDATE | `app.is_director()` |
+| `school_profile` | `school_profile_update` | UPDATE | `app.is_staff()` |
 | `school_settings` | `school_settings_select` | SELECT | `app.is_staff()` |
-| `school_settings` | `school_settings_update` | UPDATE | `app.is_director()` |
+| `school_settings` | `school_settings_update` | UPDATE | `app.is_staff()` |
+| `secretaries` | `secretaries_select` | SELECT | `app.is_staff()` |
+| `secretaries` | `secretaries_update` | UPDATE | `((profile_id = auth.uid()) AND app.is_staff())` |
 | `students` | `students_all_insert` | INSERT | `app.is_staff()` |
 | `students` | `students_all_select` | SELECT | `app.is_staff()` |
 | `students` | `students_all_update` | UPDATE | `app.is_staff()` |

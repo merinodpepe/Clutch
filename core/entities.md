@@ -7,6 +7,7 @@ Todas las tablas incluyen además las columnas estándar de `core/conventions.md
 |---|---|---|---|
 | ENT-SCH | school_profile | MOD-CFG | active |
 | ENT-USR | profiles | MOD-CFG | active |
+| ENT-SEC | secretaries | MOD-CFG | active |
 | ENT-SET | school_settings | MOD-CFG | active |
 | ENT-PRC | price_items | MOD-CFG | active |
 | ENT-TPL | message_templates | MOD-COM | active |
@@ -51,6 +52,13 @@ Usuario que inicia sesión. `id` = `auth.users.id`.
 - `email text not null`, `phone text`
 - `is_active boolean not null default true`
 - Relación: 1–1 opcional con `students.profile_id` o `instructors.profile_id`.
+
+## ENT-SEC · secretaries
+Ficha de la persona de secretaría (equivalente a `instructors` para el profesor y `students` para el alumno). Relación 1–1 con `profiles` de rol `secretaria`.
+- `profile_id uuid not null → profiles.id` (unique)
+- `first_name text not null`, `last_name text not null`, `phone text`
+- `is_active boolean not null default true`
+- Las altas/bajas las hace el backend (service role); la secretaría edita su propia ficha.
 
 ## ENT-SET · school_settings
 Configuración de la autoescuela. Tabla singleton: exactamente 1 fila (`id smallint primary key default 1 check (id = 1)`).

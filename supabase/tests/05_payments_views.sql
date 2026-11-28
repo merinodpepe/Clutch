@@ -13,7 +13,7 @@ select test.eq((select status::text from public.v_charge_status where charge_id 
 
 -- Registrar un pago: autor y recibo los pone la base de datos
 with ins as (insert into public.payments (student_id, charge_id, amount_cents, method, registered_by_profile_id)
-  values (test.id('s_beto'), test.id('charge_beto'), 10000, 'card', test.id('u_dir')) returning id)
+  values (test.id('s_beto'), test.id('charge_beto'), 10000, 'card', test.id('u_sec2')) returning id)
 select test.keep('pay', id) from ins;
 select test.eq((select registered_by_profile_id from public.payments where id = test.ref('pay',1)), test.id('u_sec'), 'pago: el autor es quien lo registra (no falsificable)');
 select test.is_true((select receipt_number ~ '^R-[0-9]{4}-[0-9]{6}$' from public.payments where id = test.ref('pay',1)), 'pago: recibo correlativo automático');
@@ -25,25 +25,22 @@ with ins as (insert into public.payments (student_id, charge_id, amount_cents, m
 select test.keep('pay', id) from ins;
 select test.eq((select debt_cents from public.v_student_balance where student_id = test.id('s_beto')), 17000::bigint, 'devolución: la deuda sube');
 
--- Secretaría: solo corrige pagos del mismo día (los del seed se envejecen 3 días a propósito)
+-- Secretaría corrige/anula pagos (también antiguos; queda auditado). Los del seed se envejecen 3 días a propósito.
 select test.as_service();
 update public.payments set created_at = now() - interval '3 days' where student_id = test.id('s_ana');
 select test.login(test.id('u_sec'));
 select test.affects($q$update public.payments set amount_cents = 9000 where id = test.ref('pay',1)$q$, 1, 'secretaría corrige un pago de hoy');
 select test.throws($q$update public.payments set receipt_number = 'R-MANIPULADO' where id = test.ref('pay',1)$q$, 'payment_fields_locked', 'secretaría no altera el número de recibo');
-select test.affects($q$update public.payments set amount_cents = 1 where student_id = test.id('s_ana')$q$, 0, 'secretaría no toca pagos de días anteriores');
-select test.affects($q$update public.payments set deleted_at = now() where student_id = test.id('s_ana')$q$, 0, 'secretaría no anula pagos de días anteriores');
-select test.login(test.id('u_dir'));
-select test.affects($q$update public.payments set amount_cents = 1 where student_id = test.id('s_ana') and charge_id = test.id('charge_bono')$q$, 1, 'director sí corrige pagos antiguos');
+select test.affects($q$update public.payments set amount_cents = 1 where student_id = test.id('s_ana') and charge_id = test.id('charge_bono')$q$, 1, 'secretaría corrige un pago antiguo');
 
 -- Pago anulado (borrado lógico) deja de contar
-select test.affects($q$update public.payments set deleted_at = now() where id = test.ref('pay',1)$q$, 1, 'director anula un pago');
+select test.affects($q$update public.payments set deleted_at = now() where id = test.ref('pay',1)$q$, 1, 'secretaría anula un pago');
 select test.eq((select paid_cents from public.v_charge_status where charge_id = test.id('charge_beto')), -2000, 'pago anulado no cuenta en el estado del cargo');
 
 -- Alumno: ve lo suyo, nunca lo ajeno
 select test.login(test.id('u_ana'));
 select test.eq((select count(*) from public.v_student_balance), 1::bigint, 'alumno: v_student_balance solo con su fila');
-select test.eq((select debt_cents from public.v_student_balance), 27999::bigint, 'alumno: ve su deuda (tras la corrección del director: 53.000 − 25.001)');
+select test.eq((select debt_cents from public.v_student_balance), 27999::bigint, 'alumno: ve su deuda (tras la corrección: 53.000 − 25.001)');
 select test.rows($q$select 1 from public.v_charge_status$q$, 2, 'alumno: ve el estado de sus cargos');
 select test.rows($q$select 1 from public.v_student_progress$q$, 1, 'alumno: ve su progreso');
 select test.eq((select evaluations_count from public.v_student_progress), 2, 'progreso: 2 evaluaciones');

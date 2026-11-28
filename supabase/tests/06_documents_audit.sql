@@ -54,7 +54,6 @@ select test.rows($q$select 1 from storage.objects where bucket_id = 'documents'$
 select test.login(test.id('u_sec'));
 with ins as (insert into public.payments (student_id, amount_cents, method, registered_by_profile_id) values (test.id('s_carla'), 5000, 'cash', test.id('u_sec')) returning id)
 select test.keep('pay', id) from ins;
-select test.login(test.id('u_dir'));
 select test.eq((select count(*) from public.audit_log where entity = 'pay' and entity_id = test.ref('pay',1) and action = 'payments.insert' and actor_profile_id = test.id('u_sec') and actor_kind = 'user'), 1::bigint, 'auditoría: pago registrado con su autor');
 update public.school_settings set booking_window_days = 30;
 select test.eq((select (before ->> 'booking_window_days')::int from public.audit_log where entity = 'set' and action = 'school_settings.update' order by created_at desc limit 1), 14, 'auditoría: ajustes guardan valor anterior');
@@ -64,10 +63,14 @@ select test.eq((select count(*) from public.audit_log where entity_id = test.ref
 update public.students set status = 'paused' where id = test.id('s_carla');
 select test.eq((select after from public.audit_log where entity = 'stu' and entity_id = test.id('s_carla') and action = 'students.update' order by created_at desc limit 1), '{"status": "paused"}'::jsonb, 'auditoría: alumnos solo guardan campos no personales');
 select test.eq((select count(*) from public.audit_log where action = 'profiles.insert' and after ? 'email'), 0::bigint, 'auditoría: sin emails de perfiles');
+select test.as_service();
 update public.profiles set role = 'secretaria' where id = test.id('u_pro1');
 select test.eq((select after from public.audit_log where action = 'profiles.update' order by created_at desc limit 1), '{"role": "secretaria"}'::jsonb, 'auditoría: cambio de rol registrado');
 select test.login(test.id('u_sec'));
-select test.rows($q$select 1 from public.audit_log$q$, 0, 'auditoría: la secretaría no la lee');
+select test.login(test.id('u_ana'));
+select test.rows($q$select 1 from public.audit_log$q$, 0, 'auditoría: el alumno no la lee');
+select test.login(test.id('u_pro2'));
+select test.rows($q$select 1 from public.audit_log$q$, 0, 'auditoría: el profesor no la lee');
 select test.reset();
 select test.as_service();
 update public.price_items set amount_cents = amount_cents + 100 where code = 'PRACTICA_B';

@@ -8,7 +8,7 @@ select '';
 select '> Generado automáticamente desde las migraciones por `scripts/db-test.sh --reference`. **No editar a mano.** Las decisiones y el porqué están en [README.md](README.md).';
 select '';
 with ent(t, id, ord) as (values
- ('school_profile','ENT-SCH',1),('profiles','ENT-USR',2),('school_settings','ENT-SET',3),('price_items','ENT-PRC',4),('message_templates','ENT-TPL',5),
+ ('school_profile','ENT-SCH',1),('profiles','ENT-USR',2),('secretaries','ENT-SEC',27),('school_settings','ENT-SET',3),('price_items','ENT-PRC',4),('message_templates','ENT-TPL',5),
  ('students','ENT-STU',6),('leads','ENT-LEA',7),('instructors','ENT-INS',8),('vehicles','ENT-VEH',9),('vehicle_incidents','ENT-VIN',10),
  ('instructor_availability','ENT-AVA',11),('lessons','ENT-LES',12),('waitlist_entries','ENT-WAI',13),('waitlist_offers','ENT-WOF',14),
  ('waitlist_offer_recipients','ENT-WOR',15),('lesson_evaluations','ENT-EVA',16),('lesson_evaluation_items','ENT-EVI',17),('lesson_packs','ENT-PCK',18),

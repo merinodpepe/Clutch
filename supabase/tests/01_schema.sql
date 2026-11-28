@@ -2,7 +2,7 @@
 begin;
 select test.reset();
 
-select test.eq((select count(*) from pg_tables where schemaname = 'public'), 26::bigint, '26 tablas = 26 entidades de core/entities.md');
+select test.eq((select count(*) from pg_tables where schemaname = 'public'), 27::bigint, '27 tablas = 26 entidades de core/entities.md + ENT-SEC (secretaries)');
 select test.eq((select count(*) from pg_tables where schemaname = 'public' and not rowsecurity), 0::bigint, 'todas las tablas tienen RLS activado');
 select test.eq((select count(*) from information_schema.columns where table_schema = 'public' and column_name = 'school_id'), 0::bigint, 'ninguna tabla tiene school_id');
 select test.eq((select count(*) from information_schema.tables t where t.table_schema = 'public' and t.table_type = 'BASE TABLE'
@@ -24,12 +24,12 @@ select test.is_true(not has_function_privilege('authenticated', 'app.instructor_
 select test.is_true(has_function_privilege('authenticated', 'public.book_lesson(uuid,uuid,timestamptz,uuid,text)', 'execute'), 'authenticated sí ejecuta book_lesson');
 
 -- Enums: valores exactos de core/enums.md (muestra)
-select test.eq(enum_range(null::public.user_role)::text, '{director,secretaria,profesor,alumno}', 'ENUM-ROLE');
+select test.eq(enum_range(null::public.user_role)::text, '{secretaria,profesor,alumno}', 'ENUM-ROLE (sin director: diferido)');
 select test.eq(enum_range(null::public.lesson_status)::text, '{scheduled,completed,no_show,cancelled_by_student,cancelled_by_school}', 'ENUM-LESSON_STATUS');
-select test.eq(enum_range(null::public.booking_source)::text, '{secretaria,director,profesor,alumno_portal,waitlist,ai_agent}', 'ENUM-BOOKING_SOURCE');
+select test.eq(enum_range(null::public.booking_source)::text, '{secretaria,profesor,alumno_portal,waitlist,ai_agent}', 'ENUM-BOOKING_SOURCE (sin director)');
 select test.eq(enum_range(null::public.charge_status)::text, '{pending,partially_paid,paid,overdue}', 'ENUM-CHARGE_STATUS');
 select test.eq(cardinality(enum_range(null::public.skill)), 20, 'ENUM-SKILL tiene 20 habilidades');
-select test.eq(cardinality(enum_range(null::public.entity_ref)), 25, 'ENUM-ENTITY_REF cubre las 25 entidades con ID');
+select test.eq(cardinality(enum_range(null::public.entity_ref)), 26, 'ENUM-ENTITY_REF cubre las 26 entidades con ID');
 
 -- Singletons
 select test.throws($q$insert into public.school_settings (id) values (2)$q$, '23514', 'school_settings admite una sola fila');

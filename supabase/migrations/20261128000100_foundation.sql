@@ -29,7 +29,8 @@ end $$;
 -- ENUMS. Nombre del tipo = ENUM-ID en minúsculas (excepto ENUM-ROLE -> user_role).
 -- Valores EXACTOS de core/enums.md.
 -- =========================================================
-create type public.user_role                as enum ('director','secretaria','profesor','alumno');
+-- Director: DIFERIDO (decisión de Pepe, 2026-11-28). No existe en la BD v1; se añadirá después con `alter type user_role add value 'director'`.
+create type public.user_role                as enum ('secretaria','profesor','alumno');
 create type public.license_type             as enum ('AM','A1','A2','A','B','BE','C1','C','CE','D1','D','DE');
 create type public.transmission             as enum ('manual','automatic');
 create type public.student_status           as enum ('active','paused','ready_for_exam','licensed','dropped');
@@ -40,7 +41,7 @@ create type public.vehicle_status           as enum ('available','in_maintenance
 create type public.incident_kind            as enum ('breakdown','damage','fuel','cleaning','other');
 create type public.availability_kind        as enum ('recurring','extra','block');
 create type public.lesson_status            as enum ('scheduled','completed','no_show','cancelled_by_student','cancelled_by_school');
-create type public.booking_source           as enum ('secretaria','director','profesor','alumno_portal','waitlist','ai_agent');
+create type public.booking_source           as enum ('secretaria','profesor','alumno_portal','waitlist','ai_agent');   -- sin 'director' (diferido)
 create type public.waitlist_status          as enum ('waiting','offered','booked','cancelled','expired');
 create type public.waitlist_assignment      as enum ('first_come','priority_order');
 create type public.waitlist_offer_status    as enum ('open','filled','expired','cancelled');
@@ -65,4 +66,4 @@ create type public.message_direction        as enum ('outbound','inbound');
 create type public.message_trigger          as enum ('manual','lesson_reminder','lesson_changed','lesson_cancelled','payment_reminder','document_missing','document_expiring','waitlist_offer','evaluation_published','ai_reply','welcome');
 create type public.message_status           as enum ('queued','sent','delivered','read','failed');
 create type public.actor_kind               as enum ('user','system','ai_agent');
-create type public.entity_ref               as enum ('sch','usr','set','prc','tpl','stu','lea','ins','veh','vin','ava','les','wai','wof','wor','eva','evi','pck','chg','pay','doc','tha','thr','exa','msg');
+create type public.entity_ref               as enum ('sch','usr','set','prc','tpl','stu','lea','ins','veh','vin','ava','les','wai','wof','wor','eva','evi','pck','chg','pay','doc','tha','thr','exa','msg','sec');
