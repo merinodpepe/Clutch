@@ -8,7 +8,7 @@
 | ROLE-PRO | profesor | Solo sus prácticas, su disponibilidad, sus evaluaciones, y lectura de los alumnos con los que tiene/ha tenido prácticas. |
 | ROLE-ALU | alumno | Solo sus propios datos. |
 
-Todos los roles están limitados a su `school_id` (RLS). No existe acceso cruzado entre autoescuelas.
+Cada autoescuela tiene su propia base de datos, así que no existe acceso cruzado entre autoescuelas (ver `core/conventions.md`). RLS limita cada rol a su ámbito dentro de la autoescuela.
 
 ## Notación
 `C` crear · `R` leer · `U` actualizar · `D` borrado lógico · `-` sin acceso.

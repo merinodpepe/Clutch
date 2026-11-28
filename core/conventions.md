@@ -18,7 +18,7 @@
 
 ## Base de datos
 1. Una sola base de datos y un solo esquema (`public`) para todos los roles. Los roles son vistas/permisos sobre las mismas filas; prohibido crear tablas por rol.
-2. Todas las tablas de negocio incluyen `school_id uuid not null references schools(id)` (excepto `schools`). Toda política RLS filtra por `school_id` del usuario autenticado.
+2. **Una base de datos por autoescuela** (decisión de Pepe, 2026-11-28). Cada autoescuela tiene su propia instancia (proyecto Supabase) creada desde la misma plantilla: mismas migraciones (`supabase/migrations/`), datos separados. Por eso NINGUNA tabla lleva `school_id`; el aislamiento entre autoescuelas es físico. RLS se usa solo para separar roles y ámbitos (`own`, `rel`, `all`) dentro de la autoescuela. `schools` y `school_settings` son tablas de una sola fila.
 3. Personalización por autoescuela SOLO vía datos (`ENT-SET`, `ENT-PRC`, `ENT-TPL`). Nunca columnas/tablas específicas de un cliente.
 4. Claves primarias: `id uuid primary key default gen_random_uuid()`.
 5. Nombres en inglés, `snake_case`, tablas en plural, FKs `<entidad_singular>_id`.
@@ -32,7 +32,7 @@
     - `v_charge_status` → estado de cada cargo (`ENUM-CHARGE_STATUS`) calculado a partir de pagos.
     - `v_student_progress` → agregados de evaluaciones.
 11. Acciones sensibles (pagos, cambios de estado de práctica, cambios de rol, borrados, cambios de configuración) se registran en `ENT-AUD`.
-12. Archivos (documentos) en Supabase Storage, bucket privado, ruta `{school_id}/{student_id}/{document_id}`. En BD solo `file_path`.
+12. Archivos (documentos) en Supabase Storage, bucket privado, ruta `{student_id}/{document_id}`. En BD solo `file_path`.
 
 ## Regla de consumo de crédito de bono
 - Al reservar (`lessons.status = scheduled`): NO se consume crédito.
