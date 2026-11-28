@@ -269,7 +269,7 @@ Alumnos / Lucía Ferrer Ríos
 - Fila de filtros: control segmentado "Vencidos (3) · Pendientes (5) · Todos", buscador y profesor. Encima de la tabla, un resumen en texto: "Total vencido 412,00 €. Total pendiente 935,00 €."
 - Tabla de cargos con casilla, alumno, concepto (`ENUM-CHARGE_CONCEPT` en español: Matrícula, Bono, Práctica suelta, Tasa de examen, Acceso a teoría, Cancelación tardía), importe, pagado, vencimiento, estado y acción ("Registrar pago" fantasma y "Recordar").
 - Al marcar casillas aparece una barra fija con "3 seleccionados" y "Enviar recordatorio por WhatsApp".
-- **Panel lateral abierto "Registrar pago"** (440 px, desde la derecha, con elevación): alumno Lucía Ferrer Ríos, cargo asociado "Bono 10 prácticas, quedan 120,00 €", importe 120,00, método en segmentado (Efectivo · Tarjeta · Transferencia · Bizum), fecha de hoy, aviso info "Se generará el recibo nº 2025-0418" y los botones "Registrar pago" y "Cancelar". Debajo, una nota en `--ink-3`: "Solo puedes corregir pagos registrados hoy. Para días anteriores, avisa a dirección."
+- **Panel lateral abierto "Registrar pago"** (440 px, desde la derecha, con elevación): alumno Lucía Ferrer Ríos, cargo asociado "Bono 10 prácticas, quedan 120,00 €", importe 120,00, método en segmentado (Efectivo · Tarjeta · Transferencia · Bizum), fecha de hoy, aviso info "Se generará el recibo nº 2025-0418" y los botones "Registrar pago" y "Cancelar".
 - Al final, "Bonos activos": tabla de alumno, bono, barra de créditos y caducidad.
 
 **D. Agenda (SEC-006)**
