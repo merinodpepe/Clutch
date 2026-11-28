@@ -1,11 +1,11 @@
 # core/entities.md — Registro de entidades (fuente única de verdad)
 
-Todas las tablas incluyen además las columnas estándar de `core/conventions.md` (`id`, `school_id` salvo `schools`, `created_at`, `updated_at`, `deleted_at`). No se repiten abajo.
+Todas las tablas incluyen además las columnas estándar de `core/conventions.md` (`id`, `created_at`, `updated_at`, `deleted_at`). NO existe `school_id`: cada autoescuela tiene su propia base de datos (ver `core/conventions.md`, Modelo de aislamiento). No se repiten abajo.
 
 ## Índice
 | ID | Tabla | Módulo propietario | Estado |
 |---|---|---|---|
-| ENT-SCH | schools | MOD-CFG | active |
+| ENT-SCH | school_profile | MOD-CFG | active |
 | ENT-USR | profiles | MOD-CFG | active |
 | ENT-SET | school_settings | MOD-CFG | active |
 | ENT-PRC | price_items | MOD-CFG | active |
@@ -34,8 +34,8 @@ Todas las tablas incluyen además las columnas estándar de `core/conventions.md
 
 ---
 
-## ENT-SCH · schools
-Autoescuela. Raíz de todo. (Sin `school_id`.)
+## ENT-SCH · school_profile
+Datos de la autoescuela dueña de esta base de datos. Tabla singleton: exactamente 1 fila (`id smallint primary key default 1 check (id = 1)`).
 - `name text not null`
 - `legal_name text`
 - `tax_id text` (CIF)
@@ -53,7 +53,7 @@ Usuario que inicia sesión. `id` = `auth.users.id`.
 - Relación: 1–1 opcional con `students.profile_id` o `instructors.profile_id`.
 
 ## ENT-SET · school_settings
-Configuración por autoescuela. Una fila por `school_id` (unique).
+Configuración de la autoescuela. Tabla singleton: exactamente 1 fila (`id smallint primary key default 1 check (id = 1)`).
 - `default_lesson_minutes integer not null default 45`
 - `cancellation_notice_hours integer not null default 24`
 - `no_show_consumes_credit boolean not null default true`
@@ -73,7 +73,7 @@ Configuración por autoescuela. Una fila por `school_id` (unique).
 
 ## ENT-PRC · price_items
 Catálogo de precios de la autoescuela.
-- `code text not null` (unique por school)
+- `code text not null` (unique)
 - `name text not null`
 - `kind ENUM-PRICE_KIND not null`
 - `amount_cents integer not null`
@@ -83,7 +83,7 @@ Catálogo de precios de la autoescuela.
 
 ## ENT-TPL · message_templates
 Plantillas de mensajes.
-- `code text not null` (unique por school; ej. `lesson_reminder`, `payment_reminder`, `waitlist_offer`, `document_missing`)
+- `code text not null` (unique; ej. `lesson_reminder`, `payment_reminder`, `waitlist_offer`, `document_missing`)
 - `channel ENUM-CHANNEL not null`
 - `body text not null` (variables `{{student_first_name}}`, `{{lesson_starts_at}}`, `{{amount}}`, `{{link}}`…)
 - `meta_template_name text` (nombre aprobado en WhatsApp Business, si aplica)
@@ -126,7 +126,7 @@ Ficha del profesor.
 - `color text` (para calendario)
 
 ## ENT-VEH · vehicles
-- `plate text not null` (unique por school)
+- `plate text not null` (unique)
 - `brand text`, `model text`
 - `vehicle_type ENUM-VEHICLE_TYPE not null`
 - `transmission ENUM-TRANSMISSION not null`
@@ -239,7 +239,7 @@ Pago recibido.
 - `amount_cents integer not null` (>0; devoluciones = `method refund` con importe negativo controlado por backend)
 - `method ENUM-PAYMENT_METHOD not null`
 - `paid_at timestamptz not null`
-- `receipt_number text` (correlativo por school)
+- `receipt_number text` (correlativo, unique)
 - `registered_by_profile_id uuid not null`
 - `external_ref text` (id de pasarela si aplica)
 
