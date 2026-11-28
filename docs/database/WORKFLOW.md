@@ -1,6 +1,7 @@
 # Cómo gestionamos la base de datos de Clutch
 
 > Estado: **PROPUESTA**, pendiente de validar por Pepe. Hasta que se apruebe, no se aplica nada en ningún proyecto de Supabase.
+> Qué hay ya implementado y cómo probarlo: [README.md](README.md). Referencia de tablas, vistas, funciones y políticas: [REFERENCE.md](REFERENCE.md).
 
 Este documento es para las personas y para los Claude que trabajan en el repo. Si vas a tocar la base de datos, léelo entero antes.
 
@@ -30,7 +31,7 @@ Este documento es para las personas y para los Claude que trabajan en el repo. S
 2. **Rama propia:** `claude/<tema>` o `db/<tema>`. Nunca trabajar directamente en `main`.
 3. **Cambiar `core/`** si el cambio toca datos, enums o permisos.
 4. **Crear la migración** con fecha-hora actual: `supabase migration new <nombre>` (o crear el archivo a mano con el mismo formato).
-5. **Actualizar** `docs/database/README.md` (tabla, columnas, diagrama, decisiones) y, si aplica, `supabase/seed.sql` y `supabase/tests/`.
+5. **Actualizar** `docs/database/README.md` (diagrama, decisiones) y `scripts/db-test.sh --reference` (regenera REFERENCE.md) y, si aplica, `supabase/seed.sql` y `supabase/tests/`.
 6. **Testear:** `scripts/db-test.sh` (aplica todas las migraciones desde cero + seed + tests de permisos). Debe pasar entero.
 7. **Volver a sincronizar** antes de subir (ver §4).
 8. **PR** a `main` con: qué cambia en `core/`, qué migraciones añade, resultado de tests. Todo lo que toque datos, permisos o pagos lleva revisión de seguridad (Opus) antes de merge.

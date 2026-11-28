@@ -40,8 +40,8 @@ select format('| `%s` | %s | %s |', c.relname,
    coalesce(obj_description(c.oid), ''))
 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'v' order by c.relname;
 select '';
-select E'## Funciones RPC (esquema `public`)\n\n| Función | Devuelve |\n|---|---|';
-select format('| `%s(%s)` | `%s` |', p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid))
+select E'## Funciones RPC (esquema `public`)\n\n| Función | Devuelve | Qué hace |\n|---|---|---|';
+select format('| `%s(%s)` | `%s` | %s |', p.proname, pg_get_function_arguments(p.oid), pg_get_function_result(p.oid), replace(coalesce(obj_description(p.oid, 'pg_proc'), ''), '|', '\\|'))
 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' order by p.proname;
 select '';
 select E'## Políticas RLS\n\n| Tabla | Política | Operación | Quién |\n|---|---|---|---|';

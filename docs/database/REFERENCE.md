@@ -585,17 +585,17 @@
 
 ## Funciones RPC (esquema `public`)
 
-| Función | Devuelve |
-|---|---|
-| `accept_waitlist_offer(p_token text)` | `TABLE(result text, lesson_id uuid)` |
-| `book_lesson(p_student_id uuid, p_instructor_id uuid, p_starts_at timestamp with time zone, p_vehicle_id uuid DEFAULT NULL::uuid, p_pickup_location text DEFAULT NULL::text)` | `uuid` |
-| `cancel_lesson(p_lesson_id uuid, p_reason text DEFAULT NULL::text)` | `boolean` |
-| `close_lesson(p_lesson_id uuid, p_status lesson_status, p_late_minutes integer DEFAULT NULL::integer)` | `boolean` |
-| `create_waitlist_offer_recipient(p_offer_id uuid, p_entry_id uuid)` | `text` |
-| `expire_waitlist_offers()` | `integer` |
-| `get_available_slots(p_from timestamp with time zone, p_to timestamp with time zone, p_student_id uuid DEFAULT NULL::uuid, p_instructor_id uuid DEFAULT NULL::uuid)` | `TABLE(instructor_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone)` |
-| `update_my_contact(p_phone text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_address text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_postal_code text DEFAULT NULL::text)` | `void` |
-| `update_my_instructor_profile(p_phone text DEFAULT NULL::text, p_color text DEFAULT NULL::text)` | `void` |
+| Función | Devuelve | Qué hace |
+|---|---|---|
+| `accept_waitlist_offer(p_token text)` | `TABLE(result text, lesson_id uuid)` | Alumno (o backend) acepta una oferta con el token del enlace. Devuelve (result, lesson_id); result: booked \\| too_late \\| expired \\| unavailable \\| invalid. |
+| `book_lesson(p_student_id uuid, p_instructor_id uuid, p_starts_at timestamp with time zone, p_vehicle_id uuid DEFAULT NULL::uuid, p_pickup_location text DEFAULT NULL::text)` | `uuid` | Reserva una práctica validando todas las reglas. Alumno/IA: solo para sí mismo, con todas las reglas. Staff: sin ventana ni límite ni disponibilidad. No consume crédito. Devuelve el id de la práctica. |
+| `cancel_lesson(p_lesson_id uuid, p_reason text DEFAULT NULL::text)` | `boolean` | Cancela una práctica programada y futura (alumno: la suya; staff: cualquiera). Devuelve si consume crédito. |
+| `close_lesson(p_lesson_id uuid, p_status lesson_status, p_late_minutes integer DEFAULT NULL::integer)` | `boolean` | Cierra una práctica ya empezada como completed o no_show (profesor: las suyas; staff: todas). Devuelve si consume crédito. |
+| `create_waitlist_offer_recipient(p_offer_id uuid, p_entry_id uuid)` | `text` | Staff/backend: avisa a una entrada de lista de espera de una oferta abierta. Devuelve el token EN CLARO una sola vez; en BD solo su hash. |
+| `expire_waitlist_offers()` | `integer` | Para el cron (service_role): caduca ofertas vencidas y devuelve a la cola a quienes no respondieron. Devuelve cuántas ofertas caducó. |
+| `get_available_slots(p_from timestamp with time zone, p_to timestamp with time zone, p_student_id uuid DEFAULT NULL::uuid, p_instructor_id uuid DEFAULT NULL::uuid)` | `TABLE(instructor_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone)` | Huecos reservables en [from,to] (máx. 31 días). Alumno: solo los suyos (permiso, ventana de reserva). Staff: todos; p_student_id opcional filtra por permiso. Profesor: no permitido. |
+| `update_my_contact(p_phone text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_address text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_postal_code text DEFAULT NULL::text)` | `void` | El alumno actualiza su teléfono, email y dirección (solo los parámetros no nulos). |
+| `update_my_instructor_profile(p_phone text DEFAULT NULL::text, p_color text DEFAULT NULL::text)` | `void` | El profesor actualiza su teléfono y color de calendario. |
 
 ## Políticas RLS
 

@@ -2,7 +2,7 @@
 
 Esquema PostgreSQL (pensado para Supabase) que implementa `core/`. Este documento explica **qué hay, por qué y cómo se usa**. Las columnas exactas de cada tabla están en [REFERENCE.md](REFERENCE.md) (generado del esquema real). El flujo de trabajo entre los dos Claude está en [WORKFLOW.md](WORKFLOW.md).
 
-> **Estado:** v1 completa y probada en un Postgres 16 efímero (275 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §10). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
+> **Estado:** v1 completa y probada en un Postgres 16 efímero (275 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
 
 ## 1. Cómo probarlo (30 segundos)
 
@@ -153,13 +153,42 @@ Hecho: RLS en las 26 tablas (test lo exige), `anon` sin permisos, sin `DELETE`, 
 - `profiles` se crea desde el backend (hace falta el usuario en `auth.users` antes); no hay trigger de alta automática.
 - Recordatorios/avisos y job de caducidad (`expire_waitlist_offers`) los lanza n8n/backend: no hay `pg_cron`.
 
-## 9. Cómo se cambia y se despliega
+## 9. Guía de uso para backend y frontend
+
+**Llamar a la BD** (supabase-js; el JWT del usuario decide el rol):
+
+```ts
+// Huecos y reserva (alumno o secretaría)
+const { data: slots } = await supabase.rpc('get_available_slots', { p_from: desde, p_to: hasta });
+const { data: lessonId, error } = await supabase.rpc('book_lesson', {
+  p_student_id: studentId, p_instructor_id: instructorId, p_starts_at: slot.starts_at });
+if (error?.code === 'CL001') mostrar(error.message);   // 'slot_unavailable', 'max_active_bookings_reached', …
+
+// Datos propios del alumno: vistas, nunca la tabla students
+await supabase.from('v_my_student').select('*').single();
+await supabase.from('v_pack_usage').select('*');         // créditos restantes
+await supabase.from('v_student_balance').select('*');    // deuda en céntimos
+```
+
+- **Filtra `deleted_at is null`** en las consultas del personal (RLS no lo oculta para ellos, ver `20261128001500_rls.sql`).
+- `select *` sobre `waitlist_offer_recipients` falla a propósito (`token_hash` no es legible): pide las columnas o usa `v_my_waitlist_offers`.
+- Importes siempre en céntimos; fechas `timestamptz` (mostrar en `Europe/Madrid`).
+
+**Agente de IA (WhatsApp):** el backend verifica quién escribe (teléfono → alumno), firma un JWT corto con `sub` = `profiles.id` del alumno y el claim `actor_kind: "ai_agent"`, y llama a las mismas RPC. No tiene permisos propios ni usa `service_role` para operar por el alumno.
+
+**Backend / n8n (`service_role`):** solo para tareas del sistema: crear usuarios y perfiles, `create_waitlist_offer_recipient` (para construir el enlace con el token), `expire_waitlist_offers` (cron cada minuto), insertar `messages` y procesar webhooks (idempotentes por `provider_message_id` / `external_ref`).
+
+**Alta de una autoescuela nueva:** (1) proyecto Supabase en la UE; (2) aplicar todas las migraciones; (3) crear el usuario director en Auth y su fila en `profiles` (rol `director`); (4) insertar `school_profile` (id 1) y editar `school_settings` (ya existe con valores por defecto); (5) cargar `price_items` y `message_templates`. **No cargar `seed.sql` en producción.**
+
+**Añadir una tabla** (checklist): `core/entities.md` → migración (columnas estándar, `select app.attach_updated_at(...)`, índices en FKs) → `enable row level security` + políticas + grants → vista/función si hay columnas restringidas → tests en `supabase/tests/` → `scripts/db-test.sh --reference`. El test `01_schema` falla si falta RLS, política o índice de FK.
+
+## 10. Cómo se cambia y se despliega
 
 Léase [WORKFLOW.md](WORKFLOW.md). Resumen: `core/` primero → migración nueva (nunca editar una ya mergeada, excepto en esta v1 antes del primer merge) → `scripts/db-test.sh` verde → PR. Para añadir una tabla: crearla, `select app.attach_updated_at('public.x')`, habilitar RLS + políticas + grants (el test `01_schema` falla si falta RLS o política), y regenerar REFERENCE.md.
 
 Con varias autoescuelas: se aplican las **mismas** migraciones en el mismo orden a cada instancia (`supabase db push --db-url …`), idealmente con una lista de instancias sin claves y una Action con aprobación manual.
 
-## 10. Pendiente de Pepe
+## 11. Pendiente de Pepe
 
 1. ¿Proyecto de staging en Supabase ya, o seguimos solo en local hasta tener la primera pantalla?
 2. ¿Quién aplica migraciones a producción: Pepe a mano o una GitHub Action con su aprobación?
