@@ -40,9 +40,11 @@ select test.eq((select public from storage.buckets where id = 'documents'), fals
 select test.eq((select file_size_limit from storage.buckets where id = 'documents'), 5242880::bigint, 'bucket: límite 5 MB');
 select test.eq((select allowed_mime_types from storage.buckets where id = 'documents'), array['application/pdf','image/jpeg','image/png'], 'bucket: solo pdf/jpeg/png');
 select test.login(test.id('u_ana'));
-select test.affects($q$insert into storage.objects (bucket_id, name) values ('documents', test.id('s_ana')::text || '/doc1')$q$, 1, 'storage: el alumno sube a su carpeta');
-select test.throws($q$insert into storage.objects (bucket_id, name) values ('documents', test.id('s_beto')::text || '/doc1')$q$, '42501', 'storage: no sube a la carpeta de otro');
-select test.throws($q$insert into storage.objects (bucket_id, name) values ('otro', test.id('s_ana')::text || '/doc1')$q$, '42501', 'storage: otros buckets no tienen política para el alumno');
+select test.keep('sdoc', id) from public.documents where doc_type = 'dgt_fee_receipt';
+select test.affects($q$insert into storage.objects (bucket_id, name) values ('documents', test.id('s_ana')::text || '/' || test.ref('sdoc',1)::text)$q$, 1, 'storage: el alumno sube al path de su documento');
+select test.throws($q$insert into storage.objects (bucket_id, name) values ('documents', test.id('s_ana')::text || '/basura')$q$, '42501', 'storage: no sube nombres arbitrarios dentro de su carpeta');
+select test.throws($q$insert into storage.objects (bucket_id, name) values ('documents', test.id('s_beto')::text || '/' || test.ref('sdoc',1)::text)$q$, '42501', 'storage: no sube a la carpeta de otro');
+select test.throws($q$insert into storage.objects (bucket_id, name) values ('otro', test.id('s_ana')::text || '/' || test.ref('sdoc',1)::text)$q$, '42501', 'storage: otros buckets no tienen política para el alumno');
 select test.login(test.id('u_sec'));
 select test.rows($q$select 1 from storage.objects where bucket_id = 'documents'$q$, 1, 'storage: la secretaría lee documentos');
 select test.login(test.id('u_beto'));

@@ -19,7 +19,9 @@ select test.eq((select registered_by_profile_id from public.payments where id = 
 select test.is_true((select receipt_number ~ '^R-[0-9]{4}-[0-9]{6}$' from public.payments where id = test.ref('pay',1)), 'pago: recibo correlativo automático');
 select test.eq((select status::text from public.v_charge_status where charge_id = test.id('charge_beto')), 'partially_paid', 'tras pago parcial: partially_paid');
 select test.throws($q$insert into public.payments (student_id, charge_id, amount_cents, method, registered_by_profile_id) values (test.id('s_ana'), test.id('charge_beto'), 100, 'cash', test.id('u_sec'))$q$, 'charge_student_mismatch', 'pago sobre cargo de otro alumno');
+select test.as_service();
 select test.throws($q$insert into public.payments (student_id, amount_cents, method, registered_by_profile_id, external_ref) values (test.id('s_beto'), 100, 'online', test.id('u_sec'), 'pi_1'), (test.id('s_beto'), 100, 'online', test.id('u_sec'), 'pi_1')$q$, '23505', 'external_ref único: un webhook repetido no duplica el pago');
+select test.login(test.id('u_sec'));
 with ins as (insert into public.payments (student_id, charge_id, amount_cents, method, registered_by_profile_id)
   values (test.id('s_beto'), test.id('charge_beto'), -2000, 'refund', test.id('u_sec')) returning id)
 select test.keep('pay', id) from ins;

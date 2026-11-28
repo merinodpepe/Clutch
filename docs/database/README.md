@@ -2,7 +2,7 @@
 
 Esquema PostgreSQL (pensado para Supabase) que implementa `core/`. Este documento explica **qué hay, por qué y cómo se usa**. Las columnas exactas de cada tabla están en [REFERENCE.md](REFERENCE.md) (generado del esquema real). El flujo de trabajo entre los dos Claude está en [WORKFLOW.md](WORKFLOW.md).
 
-> **Estado:** v1 completa y probada en un Postgres 16 efímero (286 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
+> **Estado:** v1 completa y probada en un Postgres 16 efímero (301 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Auditado por Opus; ver §8.1 para lo corregido y lo abierto.
 
 ## 1. Cómo probarlo (30 segundos)
 
@@ -18,7 +18,7 @@ Necesita los binarios de Postgres 16 (`/usr/lib/postgresql/16/bin`, o `PGBIN=...
 
 | Ruta | Qué es |
 |---|---|
-| `supabase/migrations/` | **Fuente del esquema.** 16 archivos, se aplican por orden de nombre. Inmutables una vez en `main`. |
+| `supabase/migrations/` | **Fuente del esquema.** 17 archivos, se aplican por orden de nombre. Inmutables una vez en `main`. |
 | `supabase/seed.sql` | Datos 100 % ficticios (1 autoescuela, 7 usuarios, 4 alumnos, bono, pagos, prácticas…). Solo local/staging/tests. |
 | `supabase/tests/NN_*.sql` | Tests SQL (esquema, permisos, reservas, lista de espera, pagos, documentos/auditoría). |
 | `supabase/tests/support/` | Stub de Supabase (roles, `auth`, `storage`) y helpers de aserción. **Nunca** se aplica en Supabase real. |
@@ -42,6 +42,7 @@ Necesita los binarios de Postgres 16 (`/usr/lib/postgresql/16/bin`, o `PGBIN=...
 | `…001400_audit` | Trigger genérico de auditoría (ENT-AUD) |
 | `…001500_rls` | Grants + políticas RLS (implementa `core/permissions.md`) |
 | `…001600_storage` | Bucket privado `documents` y sus políticas |
+| `…001700_security_fixes` | Correcciones de la auditoría de Opus (ver §8.1) |
 
 ## 3. Modelo (diagrama ER)
 
@@ -163,13 +164,30 @@ Esa rama (otro intento de esquema v1, ya sin cambios) detectó los mismos huecos
 Hecho: RLS en las 27 tablas (test lo exige), `anon` sin permisos, sin `DELETE`, vistas para columnas sensibles, helpers de ámbito `SECURITY DEFINER` con `search_path` vacío, lógica interna del esquema `app` no ejecutable por clientes, guards contra escalada (rol, estado, firma de pagos, revisión de documentos, ruta de ficheros de otro alumno), auditoría inmutable, bucket de documentos privado (5 MB, pdf/jpeg/png, carpeta propia).
 
 **Límites conocidos / pendiente:**
-- **Falta la auditoría de seguridad de Opus** (obligatoria antes de integrar). Yo (Sonnet) no apruebo mi propio trabajo.
+- **Auditoría de seguridad hecha por Opus (2026-11-28)**: ver §8.1. Los hallazgos corregibles en BD están arreglados en `…001700_security_fixes` (con tests en `07_security_regressions.sql`); el resto sigue abierto y bloquea producción.
 - Los guards `app.is_service()` tratan como "backend" el rol `service_role` y las sesiones administrativas directas (`role = none/postgres`). La `service_role` key **no** debe llegar nunca al frontend ni al repo.
 - Las políticas RLS llaman a funciones por fila; con el volumen de una autoescuela es irrelevante, pero si hace falta se envuelven en `(select app.is_staff())` para cachear.
 - DNI y datos de contacto van en claro en columnas (cifrado en reposo lo da Supabase; cifrado por columna queda como decisión RGPD). Los certificados médicos solo viven en Storage privado. Plazos de conservación y borrado definitivo: **sin implementar**, a definir con el asesor RGPD.
 - Sin límite por alumno al apuntarse a la lista de espera (posible spam menor); sin MFA (es de Supabase Auth, no de la BD).
 - `profiles` se crea desde el backend (hace falta el usuario en `auth.users` antes); no hay trigger de alta automática.
 - Recordatorios/avisos y job de caducidad (`expire_waitlist_offers`) los lanza n8n/backend: no hay `pg_cron`.
+
+### 8.1 Auditoría de seguridad (Opus, 2026-11-28)
+
+Sin hallazgos críticos: no hay escalada de rol, ni lectura cruzada entre alumnos, ni profesor→alumno no relacionado. Veredicto: **staging con datos ficticios, sí; producción con datos reales, todavía no.**
+
+**Corregido en `20261128001700_security_fixes.sql` (con tests de regresión):**
+A1 el alumno elegía vehículo (ahora lo asigna el servidor) · M1/M2 carreras de límite de reservas y bono (bloqueo por alumno) · M3 recibo/`external_ref` los fija el servidor y `paid_at` acotado a 60 días · M4 `audit_log` con listas blancas (sin motivos de cancelación ni domicilios) · M5 bono ajeno y autoría de prácticas falsificables · M6 teléfono duplicado (`phone_in_use`) · B1 plazo de 48 h también al crear evaluaciones · B2 revisión/caducidad falsificables al subir documento · B3 Storage: solo la ruta de un documento propio · B4 oferta aceptada con entrada cancelada · B5 mensajes internos del profesor sin campos de pasarela · B7 máximo 400 filas de disponibilidad por profesor · B8 privilegios por defecto revocados · `service_role` ve las vistas filtradas.
+
+**Abierto (bloquea producción, no es solo SQL):**
+- **M7 Identidad del agente IA.** Firmar un JWT con `sub` del alumno exige el secreto JWT del proyecto, equivalente a la service key. Hay que decidir el diseño (backend que ejecuta las RPC con `set_config` local en conexión dedicada, o emisor de tokens con claves asimétricas y caducidad corta). Mientras tanto, el §9 es orientativo.
+- **M6 (resto)** Cambio de teléfono con verificación por OTP y que el backend rechace teléfonos ambiguos.
+- **M8 Anulación de pagos:** cualquier secretaria corrige o anula pagos de cualquier fecha sin motivo (decisión temporal por no haber director). Antes de producción: `void_reason` obligatorio (hay que añadirlo a `core/`), "mismo día" salvo backend, o doble aprobación.
+- **B6** El profesor ve de su alumno relacionado más de lo que dice la matriz (`theory_access` completo, `lesson_packs` con `charge_id`, progreso agregado de otros profesores) y la relación dura aunque la práctica se cancele: pasar a vistas de columnas acotadas.
+- **B3 (resto)** Límite de número de ficheros por alumno y comprobación de MIME real (la declara el cliente).
+- **RGPD:** plazos de conservación y purga (el `audit_log` es inmutable y la supresión exige un procedimiento de seudonimización del propietario), menores y tutor, cifrado del DNI, contrato de encargado con Supabase (UE), acceso registrado a certificados médicos.
+- Repetir las pruebas de RLS y Storage a través de PostgREST/Storage reales (el stub difiere) y una prueba de penetración contra el proyecto Supabase real. Registro público de Auth desactivado.
+- Rendimiento: limitar frecuencia de `get_available_slots` en el backend y fijar `statement_timeout`.
 
 ## 9. Guía de uso para backend y frontend
 
