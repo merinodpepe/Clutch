@@ -21,6 +21,16 @@ Aislamiento: una base de datos independiente por autoescuela, con el mismo esque
 
 Fase actual: 1 (definición). No implementar código hasta que se apruebe la fase correspondiente.
 
+## Lista de tareas OBLIGATORIA: `docs/plan/tareas.csv`
+Es el plan completo del proyecto, de lo hecho hasta el lanzamiento (fases F0 a F10). Todo Claude que trabaje en el repo la mantiene al día:
+- **Al empezar un lote:** leer el CSV y localizar los IDs de tarea que cubre el lote. Si el trabajo no encaja en ninguna tarea, añadir una fila nueva.
+- **Al terminar un lote, en el MISMO commit o PR:** poner `hecho` a `TRUE` en cada tarea terminada, `fecha_hecho` (AAAA-MM-DD) y `hecho_en` (hash corto del commit o `PR #n`). Solo se marca si se cumple `criterio_hecho`.
+- **Tarea a medias:** no se marca. Se puede añadir una tarea nueva con lo que falta.
+- **Tareas nuevas:** siguiente número libre dentro de su fase (p. ej. `F4-16`), con todas las columnas. Los IDs no se reutilizan ni se renumeran.
+- **Nunca borrar filas** ni cambiar el alcance de una tarea ajena sin preguntar a August. Si una tarea deja de tener sentido, se indica en `criterio_hecho` con "DESCARTADA: motivo" y se pregunta.
+- **Formato:** CSV con comas, todos los campos entre comillas dobles, UTF-8, una fila por tarea. `hecho` solo admite `TRUE` o `FALSE`.
+- La nota de entrega de cada lote menciona los IDs que se han marcado.
+
 ## Orden de lectura OBLIGATORIO
 1. `core/conventions.md`
 2. `core/entities.md`
@@ -28,6 +38,7 @@ Fase actual: 1 (definición). No implementar código hasta que se apruebe la fas
 4. `core/modules.md`
 5. `core/permissions.md`
 6. La carpeta del rol sobre el que se trabaje.
+7. `docs/plan/tareas.csv` (solo las filas de la fase en curso).
 
 ## Regla de oro: fuente única de verdad
 - `core/` es la ÚNICA fuente de verdad para entidades, tablas, campos, enums, módulos y permisos.
