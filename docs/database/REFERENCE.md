@@ -639,7 +639,9 @@
 | `lesson_evaluation_items` | `evaluation_items_insert` | INSERT | `app.evaluation_is_by_me(evaluation_id)` |
 | `lesson_evaluation_items` | `evaluation_items_select` | SELECT | `(app.is_staff() OR app.evaluation_is_mine(evaluation_id))` |
 | `lesson_evaluation_items` | `evaluation_items_update` | UPDATE | `app.evaluation_is_editable_by_me(evaluation_id)` |
-| `lesson_evaluations` | `evaluations_insert` | INSERT | `(instructor_id = app.my_instructor_id())` |
+| `lesson_evaluations` | `evaluations_insert` | INSERT | `((instructor_id = app.my_instructor_id()) AND (EXISTS ( SELECT 1
+   FROM lessons l
+  WHERE ((l.id = lesson_evaluations.lesson_id) AND ((l.ends_at + '48:00:00'::interval) > now())))))` |
 | `lesson_evaluations` | `evaluations_select` | SELECT | `(app.is_staff() OR ((instructor_id = app.my_instructor_id()) AND (deleted_at IS NULL)))` |
 | `lesson_evaluations` | `evaluations_update` | UPDATE | `((instructor_id = app.my_instructor_id()) AND (EXISTS ( SELECT 1
    FROM lessons l
@@ -653,7 +655,7 @@
 | `message_templates` | `message_templates_insert` | INSERT | `app.is_staff()` |
 | `message_templates` | `message_templates_select` | SELECT | `app.is_staff()` |
 | `message_templates` | `message_templates_update` | UPDATE | `app.is_staff()` |
-| `messages` | `messages_insert` | INSERT | `(app.is_staff() OR (app.is_profesor() AND (channel = 'internal'::channel) AND (direction = 'outbound'::message_direction) AND (sent_by_profile_id = auth.uid()) AND (recipient_profile_id IS NOT NULL)))` |
+| `messages` | `messages_insert` | INSERT | `(app.is_staff() OR (app.is_profesor() AND (channel = 'internal'::channel) AND (direction = 'outbound'::message_direction) AND (sent_by_profile_id = auth.uid()) AND (recipient_profile_id IS NOT NULL) AND (status = 'queued'::message_status) AND (provider_message_id IS NULL) AND (sent_at IS NULL) AND (related_entity IS NULL) AND (template_id IS NULL) AND (trigger = 'manual'::message_trigger)))` |
 | `messages` | `messages_select` | SELECT | `(app.is_staff() OR ((deleted_at IS NULL) AND ((recipient_student_id = app.my_student_id()) OR (app.is_profesor() AND (channel = 'internal'::channel) AND ((recipient_profile_id = auth.uid()) OR (sent_by_profile_id = auth.uid()))))))` |
 | `messages` | `messages_update` | UPDATE | `app.is_staff()` |
 | `payments` | `payments_insert` | INSERT | `app.is_staff()` |
