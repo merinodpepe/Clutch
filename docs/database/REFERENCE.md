@@ -587,7 +587,7 @@
 
 | Función | Devuelve | Qué hace |
 |---|---|---|
-| `accept_waitlist_offer(p_token text)` | `TABLE(result text, lesson_id uuid)` | Alumno (o backend) acepta una oferta con el token del enlace. Devuelve (result, lesson_id); result: booked \\| too_late \\| expired \\| unavailable \\| invalid. |
+| `accept_waitlist_offer(p_token text)` | `TABLE(result text, lesson_id uuid)` | Alumno (o backend) acepta una oferta con el token del enlace. Devuelve (result, lesson_id); result: booked \| too_late \| expired \| unavailable \| invalid. |
 | `book_lesson(p_student_id uuid, p_instructor_id uuid, p_starts_at timestamp with time zone, p_vehicle_id uuid DEFAULT NULL::uuid, p_pickup_location text DEFAULT NULL::text)` | `uuid` | Reserva una práctica validando todas las reglas. Alumno/IA: solo para sí mismo, con todas las reglas. Staff: sin ventana ni límite ni disponibilidad. No consume crédito. Devuelve el id de la práctica. |
 | `cancel_lesson(p_lesson_id uuid, p_reason text DEFAULT NULL::text)` | `boolean` | Cancela una práctica programada y futura (alumno: la suya; staff: cualquiera). Devuelve si consume crédito. |
 | `close_lesson(p_lesson_id uuid, p_status lesson_status, p_late_minutes integer DEFAULT NULL::integer)` | `boolean` | Cierra una práctica ya empezada como completed o no_show (profesor: las suyas; staff: todas). Devuelve si consume crédito. |
