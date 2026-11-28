@@ -449,6 +449,10 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
   if l.status <> 'scheduled' then raise exception 'lesson_not_scheduled' using errcode = 'CL001'; end if;
+  -- PRO-004: el profesor cierra desde starts_at hasta 48 h después; pasado el plazo, solo secretaría/director.
+  if r = 'profesor' and l.starts_at + interval '48 hours' < now() then
+    raise exception 'close_window_expired' using errcode = 'CL001';
+  end if;
   update public.lessons set status = p_status, late_minutes = p_late_minutes
   where id = l.id returning consumes_credit into l.consumes_credit;
   return coalesce(l.consumes_credit, false);
@@ -566,7 +570,7 @@ end $$;
 comment on function public.get_available_slots(timestamptz, timestamptz, uuid, uuid) is 'Huecos reservables en [from,to] (máx. 31 días). Alumno: solo los suyos (permiso, ventana de reserva). Staff: todos; p_student_id opcional filtra por permiso. Profesor: no permitido.';
 comment on function public.book_lesson(uuid, uuid, timestamptz, uuid, text) is 'Reserva una práctica validando todas las reglas. Alumno/IA: solo para sí mismo, con todas las reglas. Staff: sin ventana ni límite ni disponibilidad. No consume crédito. Devuelve el id de la práctica.';
 comment on function public.cancel_lesson(uuid, text) is 'Cancela una práctica programada y futura (alumno: la suya; staff: cualquiera). Devuelve si consume crédito.';
-comment on function public.close_lesson(uuid, public.lesson_status, integer) is 'Cierra una práctica ya empezada como completed o no_show (profesor: las suyas; staff: todas). Devuelve si consume crédito.';
+comment on function public.close_lesson(uuid, public.lesson_status, integer) is 'Cierra una práctica ya empezada como completed o no_show (profesor: las suyas hasta 48 h tras starts_at, PRO-004; staff: todas, sin plazo). Devuelve si consume crédito.';
 comment on function public.create_waitlist_offer_recipient(uuid, uuid) is 'Staff/backend: avisa a una entrada de lista de espera de una oferta abierta. Devuelve el token EN CLARO una sola vez; en BD solo su hash.';
 comment on function public.accept_waitlist_offer(text) is 'Alumno (o backend) acepta una oferta con el token del enlace. Devuelve (result, lesson_id); result: booked | too_late | expired | unavailable | invalid.';
 comment on function public.expire_waitlist_offers() is 'Para el cron (service_role): caduca ofertas vencidas y devuelve a la cola a quienes no respondieron. Devuelve cuántas ofertas caducó.';

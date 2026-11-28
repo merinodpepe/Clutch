@@ -136,6 +136,16 @@ select test.affects($q$update public.lessons set consumes_credit = false where i
 select test.eq((select consumes_credit from public.lessons where id = test.ref('p',1)), true, 'consumes_credit no se puede editar a mano');
 select test.login(test.id('u_dir'));
 
+-- Plazo de cierre del profesor (PRO-004): 48 h desde starts_at; después, solo staff
+select test.as_service();
+with ins as (insert into public.lessons (student_id, instructor_id, starts_at, ends_at, booking_source)
+  values (test.id('s_carla'), test.id('ins1'), now() - interval '3 days', now() - interval '3 days' + interval '45 minutes', 'secretaria') returning id)
+select test.keep('old', id) from ins;
+select test.login(test.id('u_pro1'));
+select test.throws($q$select public.close_lesson(test.last('old'), 'completed')$q$, 'close_window_expired', 'profesor: no cierra pasadas 48 h');
+select test.login(test.id('u_sec'));
+select test.eq(public.close_lesson(test.last('old'), 'completed'), true, 'secretaría sí cierra fuera del plazo del profesor');
+
 -- Una práctica futura no se puede cerrar
 select test.login(test.id('u_sec'));
 select test.keep('f', public.book_lesson(test.id('s_carla'), test.id('ins2'), test.slot(5, 12)));

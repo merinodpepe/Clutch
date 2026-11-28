@@ -2,7 +2,7 @@
 
 Esquema PostgreSQL (pensado para Supabase) que implementa `core/`. Este documento explica **qué hay, por qué y cómo se usa**. Las columnas exactas de cada tabla están en [REFERENCE.md](REFERENCE.md) (generado del esquema real). El flujo de trabajo entre los dos Claude está en [WORKFLOW.md](WORKFLOW.md).
 
-> **Estado:** v1 completa y probada en un Postgres 16 efímero (275 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
+> **Estado:** v1 completa y probada en un Postgres 16 efímero (277 aserciones). **No se ha aplicado a ningún proyecto de Supabase**: falta el OK de Pepe (ver §11). Pendiente de auditoría de seguridad por Opus antes de integrar (regla del proyecto: todo lote que toca datos, permisos o pagos).
 
 ## 1. Cómo probarlo (30 segundos)
 
@@ -118,7 +118,7 @@ Todas las políticas, con su condición exacta, están listadas en [REFERENCE.md
 
 Funciones RPC (esquema `public`): `get_available_slots`, `book_lesson`, `cancel_lesson`, `close_lesson`, `create_waitlist_offer_recipient`, `accept_waitlist_offer`, `expire_waitlist_offers`, `update_my_contact`, `update_my_instructor_profile`.
 
-- Errores de **negocio**: SQLSTATE `CL001`, el **mensaje** es una clave estable: `slot_unavailable`, `outside_booking_window`, `max_active_bookings_reached`, `self_booking_disabled`, `slot_in_the_past`, `student_not_bookable`, `instructor_license_mismatch`, `no_vehicle_available`, `lesson_not_scheduled`, `lesson_already_started`, `lesson_not_started`, `lesson_already_closed`, `offer_not_open`, `charge_student_mismatch`, `last_director`… El frontend y el agente IA deben reaccionar a la clave, no al texto.
+- Errores de **negocio**: SQLSTATE `CL001`, el **mensaje** es una clave estable: `slot_unavailable`, `outside_booking_window`, `max_active_bookings_reached`, `self_booking_disabled`, `slot_in_the_past`, `student_not_bookable`, `instructor_license_mismatch`, `no_vehicle_available`, `lesson_not_scheduled`, `close_window_expired`, `lesson_already_started`, `lesson_not_started`, `lesson_already_closed`, `offer_not_open`, `charge_student_mismatch`, `last_director`… El frontend y el agente IA deben reaccionar a la clave, no al texto.
 - Errores de **permiso**: SQLSTATE `42501`.
 - `accept_waitlist_offer` no lanza error por perder la carrera: devuelve `result` ∈ `booked | too_late | expired | unavailable | invalid`.
 - `cancel_lesson` / `close_lesson` devuelven si la práctica **consume crédito**, para avisar al alumno.
@@ -139,6 +139,22 @@ No las he aplicado; son huecos o decisiones que `core/` debería recoger:
 3. `ENT-WOR`: la matriz dice "alumno `U own` vía token". Implementado como función `accept_waitlist_offer(token)`; el alumno no actualiza la tabla.
 4. `ENT-STU`: la matriz dice "R rel (sin `notes` de pago)"; `students.notes` no tiene notas de pago separadas. Implementado: el profesor no ve **ningún** campo `notes`, ni DNI, email ni dirección.
 5. `ENT-PAY`: "devoluciones = `method refund` con importe negativo" (contradice `>0`); implementado con check por método.
+
+### Huecos de `core/` a pactar con el otro Claude (cruce con la rama `claude/project-thread-ve7h36`)
+
+Esa rama (otro intento de esquema v1, ya sin cambios) detectó los mismos huecos. Estado en **este** esquema:
+
+| Hueco | Estado aquí | Qué hace falta decidir |
+|---|---|---|
+| Profesor ve solo sus evaluaciones (`permissions.md`: *own*) pero PRO-006 pide ver las de otros profesores del alumno (*rel*) | Implementado **own** (core manda). Pasar a *rel* es una política de lectura sobre `lesson_evaluations` + vista sin `internal_notes` ajenas | ¿own o rel? |
+| Ventana de 48 h | **Cierre** (PRO-004): desde `starts_at` hasta `starts_at + 48 h`, como dice core (`close_window_expired`; staff sin plazo). **Evaluación** (permissions.md "hasta 48 h tras la práctica"): se mide desde `ends_at` | Unificar el criterio en core |
+| Formato de `business_hours` | Implementado y probado (§7.1) | Fijarlo en `core/entities.md` |
+| Campos públicos (*pub*) de ENT-SCH/SET/INS/VEH | Definidos en las vistas `v_school_public`, `v_school_settings_public`, `v_instructors_public`, `v_vehicles_public` | Confirmar la lista en core |
+| Motivo en correcciones/anulaciones de pagos (DIR-003: "siempre con motivo") | **No cubierto**: no hay columna `reason`; el audit solo guarda qué cambió | Añadir a core p. ej. `payments.void_reason` o `audit_log.reason`, y exigirlo en el trigger |
+| Función de huecos reservables (ALU-002) | **Cubierto**: `get_available_slots` | — |
+| Políticas de Storage | **Cubierto**: bucket `documents` privado, staff todo, alumno su carpeta (migración `…001600`) | — |
+| Caducidad por destinatario en `priority_order` | **No cubierto**: caduca con la oferta (`waitlist_offers.expires_at`); avanzar al siguiente aspirante lo decide el backend creando el siguiente destinatario | Si se quiere caducidad individual, añadir `expires_at` a ENT-WOR en core |
+| Tareas/alertas (profesor, "listo para examen") | Sin entidad en core; se derivan por consulta | Decidir si hacen falta |
 
 ## 8. Seguridad: lo que está hecho y lo que NO
 
