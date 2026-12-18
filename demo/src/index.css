@@ -14,19 +14,19 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-road: "Overpass", "Inter", ui-sans-serif, sans-serif;
-  --color-ink: #1c1917;
-  --color-paper: #f2f3f1; /* gris hormigón de pista de maniobras, frío */
-  --color-line: #e3e5e2;
+  --color-ink: #162321;
+  --color-paper: #f2f6f5;
+  --color-line: #d6e0de;
   /* Texto secundario: 5,9:1 sobre blanco y 5,3:1 sobre paper (AA). */
-  --color-muted: #646864;
+  --color-muted: #475a56;
   /* brand para rellenos y cifras grandes; brand-dark para texto pequeño y fondos de botón (5,2:1 con blanco). */
   --color-brand: #ea580c;
   --color-brand-dark: #c2410c;
   --color-brand-deep: #9a3412;
   --color-brand-wash: #fff4ec;
   /* Azul de los paneles informativos de carretera: estado «programado / informativo». */
-  --color-sign: #1d4f91;
-  --color-sign-wash: #eaf1fb;
+  --color-sign: #194a61;
+  --color-sign-wash: #e6f0f3;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -56,12 +56,27 @@
 
 /* ---------- El mundo de la carretera ---------- */
 /* Asfalto: tinta con un grano mínimo, solo en las superficies que representan la vía. */
-.asphalt { background-color: #1f1c1a; background-image: radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1.2px); background-size: 5px 5px; }
-/* Línea discontinua de carril. */
-.lane-dash { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.32) 0 22px, transparent 22px 40px); }
-.lane-dash-y { background-image: repeating-linear-gradient(180deg, var(--color-line) 0 8px, transparent 8px 14px); }
-/* El coche del bono avanza hasta su sitio una sola vez al entrar (el único momento animado de la app). */
-.drive { transition: left 1100ms var(--ease-out);
-  @starting-style { left: 26px !important; } }
-.drive-w { transition: width 1100ms var(--ease-out);
-  @starting-style { width: 0 !important; } }
+.asphalt { background-color: #172f30; background-image: radial-gradient(rgba(255,255,255,0.035) 1px, transparent 1.2px); background-size: 5px 5px; }
+/* Secretaría usa la anchura de la ventana para leer el día de un vistazo. */
+.office-frame { background: var(--color-paper); }
+.office-nav { background: #e6eceb; border-bottom: 1px solid #cbd6d4; }
+.office-nav button[aria-current="page"] { color: #0c403c; background: #fff; box-shadow: inset 0 -3px #16645b; }
+.office-content { width: min(100%, 79rem); margin-inline: auto; }
+.office-title { font-size: clamp(2.1rem, 5vw, 4.2rem); line-height: .96; letter-spacing: -.055em; }
+.office-panel-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 24%); align-items: start; gap: 1rem; }
+.office-detail-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.office-recovery { border-top: 4px solid var(--color-brand-dark); }
+.surface { box-shadow: 0 1px 2px #12211b0b; }
+:focus-visible { outline: 2px solid #a4350c; outline-offset: 3px; }
+.asphalt :focus-visible { outline-color: #ffb389; }
+.demo-phone {
+  height: min(760px, 100%);
+  border-color: #bbcac7;
+  box-shadow: 0 18px 42px -26px #17372b80;
+}
+@media (max-width: 760px) {
+  .office-panel-grid, .office-detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .demo-phone { border: 0; border-radius: 0; }
+}

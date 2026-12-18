@@ -1,156 +1,46 @@
-# Guía de diseño de la demo de Clutch
+# Diseño de la demo de Clutch
 
-Esta guía es para quien modifique la demo de escritorio (`demo/`) con otra IA o a mano. Está pensada para poder trabajar sin explorar todo el repositorio.
+Esta guía describe la entrega principal de escritorio. Las notas históricas permanecen en [CONTEXTO_DISENO.md](CONTEXTO_DISENO.md). La interfaz de Secretaría está pensada para responder primero qué pasa hoy, en qué horario y qué tarea puede resolverse a continuación. Alumno y Profesor usan pantallas móviles dentro de la ventana de escritorio.
 
-> Nota: `demo/CONTEXTO_DISENO.md` es contexto previo y **está desactualizado** (habla de un fondo `#faf9f7`, de "sin iconos" y de otro tamaño de documento). Lo que manda es este fichero y el código real de `demo/src/`. Úsalo solo como historia.
+## Identidad y superficie
 
-## 1. Para qué sirve y orden de lectura
+Clutch conserva el gris hormigón de fondo, el asfalto en las cabeceras, las marcas de carril y el naranja de señal. El azul identifica información de agenda. La hora y la fecha anclan la carretera del día. El carril comunica ocupación, y cada práctica conserva su etiqueta y acciones legibles cuando el tramo es estrecho.
 
-La demo muestra cómo se usaría Clutch en una autoescuela con datos ficticios: secretaría, alumna y profesor. Se puede ver en el navegador (`npm run dev`) o en la ventana de escritorio Tauri (ver `demo/LANZAR.md`).
+La cabecera de demo mantiene a la vista «Datos ficticios», los cuatro actores y reinicio. Secretaría organiza Hoy alrededor de la agenda y sus acciones; las vistas de lista de espera e historial distinguen huecos libres, oferta pendiente y práctica asignada. La barra se adapta a ventanas de 1024 px. Las pantallas de Ana, Carla y Pablo conservan un área móvil de lectura y acciones táctiles amplias.
 
-Orden de lectura recomendado:
-1. Esta guía.
-2. `demo/src/index.css` (tokens y clases de mundo).
-3. `demo/src/ui/kit.tsx` (componentes compartidos).
-4. `demo/src/ui/Road.tsx` (la carretera del día).
-5. La pantalla que vayas a tocar: `demo/src/ui/Secretaria.tsx`, `demo/src/ui/Alumno.tsx`, `demo/src/ui/Profesor.tsx`. Para reservar, `demo/src/ui/Slots.tsx`.
-6. `demo/src/App.tsx` (selector "Ver como", aviso en vivo, carga inicial).
+## Color, texto y movimiento
 
-No hace falta leer `demo/src/data/` para tocar diseño. Es la capa de datos y no se modifica desde el diseño.
+Los tokens están definidos en `src/index.css`. Texto normal mantiene contraste AA sobre sus fondos. Los estados se muestran con texto e indicadores además del color. Las horas y los importes usan cifras tabulares. Las familias locales Inter y Overpass no requieren conexión a Internet.
 
-## 2. Dirección de diseño
+El foco de teclado debe permanecer visible. Los botones pequeños conservan un objetivo táctil mínimo de 44 px cuando se usan en móvil. El reinicio usa un diálogo modal con el foco inicial en la opción de mantener los datos. Cancelación y ausencia piden confirmación en la propia práctica. Las transiciones respetan `prefers-reduced-motion` definido en `index.css`. No añadir movimiento decorativo a la agenda.
 
-Tono tranquilo y preciso, como un buen profesor de autoescuela: sin prisas, sin adornos, diciendo siempre qué toca. La referencia visual es la señalización vial española: asfalto, marcas de carril, naranja de señal, azul de panel informativo y la placa L de aprendizaje.
+## Componentes y responsabilidades
 
-Lo que hay que recordar: **"Clutch me dice qué pasa hoy y qué hago ahora"**. La hora es el ancla de cada pantalla: la carretera del día, la próxima práctica, la parada en curso.
+`src/ui/kit.tsx` reúne controles compartidos, estados, tarjetas, iconografía y helpers de fecha. `Road.tsx` dibuja por profesor y según la duración de las filas de agenda. La lista bajo los carriles conserva las etiquetas de las prácticas cuyos tramos son estrechos. `Slots.tsx` presenta las franjas y confirma mediante la operación de reserva existente. `Secretaria.tsx`, `Alumno.tsx` y `Profesor.tsx` muestran la información permitida a cada actor. `App.tsx` organiza el selector de actor, reinicio y recorrido.
 
-## 3. Tokens de color, forma y movimiento
+La interfaz traduce los resultados. La base local y sus RPC validan las escrituras. No se calcula el consumo del bono en el cliente. Reservar no consume crédito; cerrar una práctica completada hace que la base aplique la regla y actualice los datos derivados.
 
-Definidos en el bloque `@theme` de `demo/src/index.css`. Úsalos siempre por nombre de utilidad Tailwind (`bg-paper`, `text-muted`...), nunca con valores hexadecimales sueltos.
+## Controles de diseño
 
-| Token | Valor | Uso |
-|---|---|---|
-| `ink` | `#1c1917` | texto principal |
-| `paper` | `#f2f3f1` | fondo: gris hormigón de pista, frío. **No volver a crema.** |
-| `line` | `#e3e5e2` | bordes y separadores |
-| `muted` | `#646864` | texto secundario (cumple AA sobre blanco y sobre paper) |
-| `brand` | `#ea580c` | naranja de señal: **solo rellenos y cifras grandes** (no sirve para texto pequeño) |
-| `brand-dark` | `#c2410c` | texto pequeño naranja y fondo de botones primarios (5,2:1 con blanco) |
-| `brand-deep` | `#9a3412` | tonos oscuros de énfasis naranja |
-| `brand-wash` | `#fff4ec` | fondo suave naranja (p. ej. la práctica "de ahora") |
-| `sign` | `#1d4f91` | azul de panel informativo: estado "programado / informativo" |
-| `sign-wash` | `#eaf1fb` | fondo suave azul |
-| `ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | curva única de transiciones |
+- Conserva las franjas de agenda como representación de ocupación y estado.
+- Mantén la cita próxima al inicio del portal de alumno. Distingue créditos consumidos de prácticas completadas.
+- Expón el historial de la cancelación aunque la plaza se haya asignado.
+- Presenta el canal de oferta como simulación y actualiza la lista desde las filas locales.
+- Usa etiquetas visibles en controles. Añade `aria-label` a iconos interactivos sin texto y usa regiones de estado para los resultados.
+- Mantén las fuentes locales y la aplicación utilizable sin conexión.
 
-Utilidades y clases de mundo (también en `index.css`):
-- `tnum`: cifras tabulares, para horas, importes y contadores que no deben "bailar".
-- `.asphalt`: fondo de asfalto con grano. Lo usa la cabecera `AppHeader`.
-- `.lane-dash` y `.lane-dash-y`: marcas de carril blancas y amarillas, separadores en carretera.
-- `.drive` y `.drive-w`: la animación del coche del bono (`BonoRoad` en `Alumno.tsx`). **Es la única animación de autor de la demo.**
-- `.reveal`: entrada suave de confirmaciones en línea (p. ej. "¿Cancelar?").
-- `.toast`: aviso flotante con `aria-live`.
+## Límites
 
-Movimiento reducido: el bloque `prefers-reduced-motion` de `index.css` desactiva transiciones y animaciones globalmente. No añadas movimiento que no respete esa regla.
+No alterar migraciones, `core/` ni servicios reales como parte del diseño de demo. Los datos se reinician al comenzar una sesión. El formulario de evaluación se comprobó en Tauri Linux. El tramo del guion que pasa por Pablo muestra primero la práctica de Carla, y el recorrido manual permite cerrar y evaluar primero la práctica anterior.
 
-## 4. Tipografía
+## Variante glass/fluid
 
-- **Inter** para texto general (`font-sans`).
-- **Overpass** para horas, cifras y títulos (`font-road`, con `font-road` en unas 28 apariciones). Deriva de la Highway Gothic de carretera.
-- Las fuentes están en local, en `demo/src/assets/fonts/`: `inter-latin.woff2`, `inter-latin-ext.woff2`, `overpass-latin.woff2`, `overpass-latin-ext.woff2`. Declaradas con `@font-face` al principio de `index.css`.
-- **No usar** fuentes del sistema ni CDNs: la app debe funcionar sin conexión dentro de Tauri.
+En Secretaría, **Hoy → Vista glass** alterna la superficie de la agenda. Conserva la fecha seleccionada, los carriles, la lista de prácticas, navegación y estado de los avisos. El diseño principal se aplica al arrancar, al reiniciar y al volver desde otro rol. La variante solo se aplica dentro de Hoy.
 
-## 5. Catálogo de componentes (`demo/src/ui/kit.tsx`)
+La variante toma el vidrio laminado de un parabrisas como referencia material. El carril permanece oscuro, los bloques naranjas mantienen su ancho horario y el panel de huecos queda por delante del plano de ocupación. El desenfoque se limita al panel de avisos. El brillo al cubrir una plaza dura 240 ms y se omite con movimiento reducido. La preferencia de contraste reforzado o de reducir transparencias aplica fondos opacos.
 
-Antes de crear un componente nuevo, mira si existe aquí. **Regla: si una combinación de clases se repite 3 veces, va a `kit.tsx`.**
+Las referencias públicas se consultaron con Obscura:
 
-- **`Icon`**: iconos SVG en línea, trazo 1,75. Nombres disponibles: `home`, `calendar`, `clock`, `queue`, `wallet`, `users`, `check`, `x`, `plus`, `chat`, `inbox`, `sun`, `reset`, `arrow`, `star`, `wheel` (definido, sin uso actual). Para añadir un icono, edita el mapa interno de `kit.tsx`.
-- **`STATUS` + `Badge`**: estados con tono. Tonos: `sign`, `ok`, `warn`, `bad`, `brand`, `mute`. Todo estado nuevo se añade a `STATUS`, con su etiqueta en español.
-- **`Card`**: contenedor con `title`, `hint` y `action` opcionales.
-- **`Row`**: fila de lista con alineación estándar.
-- **`Btn`**: `kind` = `primary` | `ghost` | `danger` | `quiet`; `size` = `sm` (36 px) | `md` (40 px, por defecto) | `lg` (48 px). En móvil, los objetivos táctiles deben ser de al menos 44 px.
-- **`Stat`**: cifra con etiqueta.
-- **`Time`**: hora formateada, con `tnum`.
-- **`Empty`**: estado vacío que orienta y ofrece una acción opcional (`children`). Icono por defecto `inbox`.
-- **`Loading`**: esqueleto de carga (`rows`, por defecto 3).
-- **`TabBar`**: barra inferior de móvil. `nav` con `aria-label="Secciones"` y `aria-current` en la pestaña activa.
-- **`AppHeader`**: cabecera de asfalto con `title`, `sub`, `badge` y hueco para contenido (`children`).
-- **`Phone`**: marco de móvil de 390 px, para la vista de alumna y profesor.
-- **`Car`**: coche SVG 48×24, usado en el bono.
-- **`PlateL`**: placa L en azul de aprendizaje.
-- **`Sign`**: panel azul informativo (`label` opcional). Úsalo para la próxima acción importante.
-- **`Logo`**: tres pedales, con el embrague en naranja. **No volver al volante.**
-- **Helpers**: `eur` (importes), `iso`, `dayLbl`, `dayLong`, `hour`, `dayKey`, `relDay` (p. ej. "hoy", "mañana").
-- **`C` / `useC`, `useData` / `useAct`**: contexto y acceso a datos. Son plomería: no cambies su forma sin mirar `src/data/`.
-- **`CONCEPT`**: mapa de textos conceptuales de la demo.
-
-## 6. Pantalla por pantalla
-
-### Secretaría (`Secretaria.tsx`, componente `SecretariaApp`)
-Pestañas: **Hoy** (`panel`), **Agenda** (`agenda`), **Lista de espera** (`espera`), **Pagos** (`pagos`), **Alumnos** (`alumnos`). Iconos de la barra: `sun`, `calendar`, `queue`, `wallet`, `users`.
-- **Acción principal de Hoy**: fecha grande y `DayRoad` ("La carretera del día", en `Road.tsx`). Carriles por profesor, línea "Ahora", selector de 7 días que abre en el primer día con actividad.
-- **Próximas prácticas**: lista agrupada por día (componente `Lessons`).
-- **Pendiente** (componente `Todo`): tareas que llevan a su sección.
-- **Agenda**: cancelación con confirmación en línea (`Lesson` usa `reveal` y `Btn danger sm`: "Cancelar", luego "Sí, cancelar" / "Mantener"). Reservar huecos usa `SlotPicker`.
-- **Lista de espera**: huecos liberados y tarjetas de alumnos en espera. El envío de oferta simula un WhatsApp (función `offer()`).
-- **Pagos**: cobros en efectivo ("Cobrar 50 € efectivo").
-- **Alumnos**: lista con `Progress` y `Pagos`.
-
-### Alumna (`Alumno.tsx`, componente `AlumnoApp`)
-Pestañas (`TabBar`): inicio (`home`), reservar (`calendar`), clases (`clock`), pagos (`wallet`).
-- **Cabecera**: el bono se muestra como tramo de carretera (`BonoRoad`, con el coche `.drive` y la cifra de clases restantes).
-- **Próxima práctica**: panel azul `Sign` con "Próxima práctica", o "Sin prácticas reservadas" con botón Reservar (`Next`).
-- **Si hay oferta de hueco** en el buzón, la tarjeta de lista de espera va **primero** (orden en `AlumnoApp`). Aceptar: "Aceptar el hueco".
-- **Reservar en dos pasos**: elegir hora (`SlotPicker`) y confirmar en la barra fija inferior ("Reservar" / "Cambiar"). La nota dice que reservar no gasta clases del bono.
-- **Clases**: cancelar con aviso de cancelación tardía.
-
-### Profesor (`Profesor.tsx`, componente `ProfesorApp`)
-Pestañas: **Mi día** (`dia`) y **Disponibilidad** (`disp`).
-- **Resumen** (`Summary`): Hoy / Por cerrar / Siguiente.
-- **Prácticas como paradas de una ruta**: línea con `lane-dash-y`. La práctica en curso se resalta con `bg-brand-wash`. Botones "Completada" y "No se presentó". Botón "Evaluar práctica" (mínimo 44 px).
-- **Evaluación** (`Evaluar`, componente `Score`): botones 1–5 de 40 px (`size-10`), con `aria-label` "n de 5". Este formulario no se ha probado en la ventana Tauri.
-
-## 7. Reglas que NO se rompen
-
-- El diseño **no añade lógica de negocio**: no calcular créditos del bono, permisos ni estados en el cliente. Lo que muestra la UI viene de la capa de datos.
-- No tocar `supabase/`, `core/`, `demo/src/data/` ni los nombres ni argumentos de `api.*`.
-- Datos ficticios. No meter datos reales de personas.
-- Español en toda la UI, sin jerga técnica.
-- Contraste AA. Foco visible (`:focus-visible` global en `index.css`).
-- Botones solo con icono: `aria-label` obligatorio.
-- El aviso (`toast`) va en una región `aria-live`.
-- Las acciones destructivas (cancelar, dar de baja) piden confirmación.
-- El color solo significa algo si además hay texto o icono.
-- Una sola animación de autor: el coche del bono.
-
-## 8. Decisiones descartadas (no volver a introducirlas)
-
-- **Volante como logo**: es genérico. El logo son tres pedales con el embrague en naranja.
-- **Fondo crema**: es un cliché. El fondo es gris hormigón (`paper`).
-- **Ficha de bono clase a clase**: exigiría deducir en el cliente qué clase gastó crédito, y eso es lógica de negocio.
-- **Matrículas en los coches**: la vista `v_vehicles_public` no expone la matrícula y `src/data` no se toca.
-- **Plantilla de cuatro tarjetas de cifras en el panel**: no lleva a ninguna acción.
-
-## 9. Problemas conocidos (vienen de los datos, no del diseño)
-
-- El primer hueco de "hoy" empieza justo ahora; al reservarlo sale "No se puede reservar en el pasado".
-- Un hueco cancelado sigue contando como "liberado" aunque alguien ya lo haya aceptado.
-- No hay modo oscuro.
-- No está probado en la ventana Tauri ni el formulario de evaluación del profesor.
-
-## 10. Cómo comprobar un cambio
-
-```bash
-cd demo
-npm run build   # tsc --noEmit + vite build: debe terminar sin errores
-npm test        # vitest: 9 tests (2 ficheros: api.test.ts y engine.test.ts)
-```
-
-Capturas de pantalla con Playwright, según la sección 6 de `demo/CONTEXTO_DISENO.md` (ojo: esa sección puede estar desactualizada):
-```bash
-cd demo
-npx vite preview --port 4173 &
-# Chromium de Playwright: /home/pepe/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome
-# ...hacer capturas...
-kill <PID>   # para el servidor por su PID cuando termines
-```
-Si arrancas un servidor, páralo por PID al terminar.
+- La profundidad entre contenido y controles orienta la relación entre ocupación y avisos. [Presentación de Liquid Glass, Apple Newsroom](https://www.apple.com/newsroom/2025/06/apple-introduces-a-delightful-and-elegant-new-software-design/)
+- La adaptación del material a lo que sucede en pantalla orienta el brillo breve de la plaza cubierta. [Meet Liquid Glass, WWDC25](https://developer.apple.com/videos/play/wwdc2025/219/)
+- El uso acotado de profundidad en controles orienta el selector de día y el borde del panel de avisos. [Build a SwiftUI app with the new design, WWDC25](https://developer.apple.com/videos/play/wwdc2025/323/)

@@ -72,34 +72,44 @@ Resultado: `src-tauri/target/release/bundle/deb/Clutch Demo_0.1.0_amd64.deb`.
 sudo apt install "./src-tauri/target/release/bundle/deb/Clutch Demo_0.1.0_amd64.deb"
 ```
 
-## 5. Qué ver (guion de 2 minutos)
+## 5. Guion comercial
 
-Arriba hay una barra «Ver como»: Sara (secretaría), Pablo (profesor), Ana (alumna con bono) y Carla (en lista de espera). «Reiniciar demo» recarga los datos de partida.
+Al abrir, Sara aparece en **Hoy** con datos ficticios. La barra superior permite cambiar entre Sara, Ana, Carla y Pablo. **Recorrido guiado** conduce por las mismas acciones que pueden probarse manualmente. El guion propuesto tarda aproximadamente dos minutos.
 
-1. **Ana** → Reservar → elige un hueco. «Clases restantes» no baja: el crédito se gasta al cerrar la práctica.
-2. **Sara** → Agenda → Cancelar una práctica → Lista de espera → «Ofrecer al primero en espera». Genera un enlace de un solo uso (WhatsApp simulado).
-3. **Carla** → «Aceptar el hueco»: queda reservada. Si pulsas otra vez, «Enlace no válido o ya usado».
-4. **Sara** → Pagos → «Cobrar 50 € efectivo»: baja la deuda.
-5. **Pablo** → cierra prácticas (completada / no presentado) y evalúa.
+1. Inicia el recorrido. Como Ana, reserva la plaza futura de las 16:00 con Pablo. El bono continúa en 6 créditos.
+2. Sara cancela esa práctica desde Agenda y abre Lista de espera. La plaza se ofrece a Carla mediante un aviso interno simulado.
+3. Carla acepta. La reserva aparece en su próxima práctica y el hueco sale de pendientes.
+4. Pablo ve a Carla en Mi día. Sara puede verificar que la cancelación de Ana sigue en Agenda.
+
+La reserva y reasignación se confirman en la base local. La notificación que se enseña está simulada y no sale de la aplicación. «Reiniciar demo» abre una confirmación, restaura los datos ficticios iniciales y vuelve a Hoy con Sara. El recorrido tiene opciones para salir y retomarlo. Al terminar, en Hoy puedes alternar **Vista glass** y volver al diseño principal con el mismo botón.
+
+### Práctica y evaluación de Ana
+
+Reinicia y cambia a Pablo. En Mi día, cierra la práctica anterior de Ana como completada y guarda una evaluación. Vuelve a Ana y consulta Progreso. El bono baja de 6 a 5 tras el cierre, y la evaluación actualiza su progreso. Reservar la práctica futura, en cambio, mantiene el bono en 6.
 
 ## 6. Comprobaciones
 
+Desde `demo/`:
+
 ```bash
-npm test                      # 9 tests contra la base de datos real
-cd .. && scripts/db-test.sh   # necesita Postgres local
+npm run build
+npm test
 ```
 
-Sin Postgres instalado, con Docker:
+Para ejecutar las pruebas de esquema, permisos y reglas de negocio documentadas:
 
 ```bash
-cd /home/pepe/Pepe_Flock/Clutch
-docker run --rm -v "$PWD":/repo -w /repo -e PGBIN=/usr/lib/postgresql/16/bin \
+cd .. && scripts/db-test.sh
+```
+
+Con Docker y la imagen `postgres:16` disponible, desde la raíz:
+
+```bash
+docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
   postgres:16 bash scripts/db-test.sh
 ```
 
-Resultado esperado: `Aserciones OK: 286 · Ficheros con fallo: 0`.
-
-Capturas de referencia: `docs/demo-capturas/`.
+Consulta los resultados de esta entrega en [README.md](README.md) y las capturas nuevas en [docs/demo-capturas/prompt-b](../docs/demo-capturas/prompt-b).
 
 ## 7. Problemas frecuentes
 

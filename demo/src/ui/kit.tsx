@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Api } from '../data/api'
 import type { ACTORS } from '../data/actors'
 import { errText } from '../data/errors'
 
-export type Msg = { id: number; to: string; text: string; token?: string }
+export type Msg = { id: number; to: string; text: string; token?: string; startsAt?: string; instructorId?: string }
 export type Ctx = {
   api: Api; tick: number; bump: () => void
   actor: (typeof ACTORS)[keyof typeof ACTORS]
@@ -23,8 +23,21 @@ export function useData<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 /** Ejecuta una acción de la BD; muestra el error de negocio traducido si lo hay. */
 export function useAct() {
   const { bump, toast } = useC()
-  return async (fn: () => Promise<unknown>, ok: string) => {
-    try { await fn(); toast(ok); bump() } catch (e) { toast(errText(e), true) }
+  const pending = useRef(false)
+  return async (fn: () => Promise<unknown>, ok: string): Promise<boolean> => {
+    if (pending.current) return false
+    pending.current = true
+    try {
+      await fn()
+      toast(ok)
+      bump()
+      return true
+    } catch (e) {
+      toast(errText(e), true)
+      return false
+    } finally {
+      pending.current = false
+    }
   }
 }
 
@@ -74,17 +87,17 @@ export const STATUS: Record<string, [string, keyof typeof TONE]> = {
   scheduled: ['Programada', 'sign'], completed: ['Completada', 'ok'], no_show: ['No presentado', 'warn'],
   cancelled_by_student: ['Cancelada por el alumno', 'mute'], cancelled_by_school: ['Cancelada por la escuela', 'mute'],
   paid: ['Pagado', 'ok'], partially_paid: ['Pago parcial', 'warn'], pending: ['Pendiente', 'sign'], overdue: ['Vencido', 'bad'],
-  waiting: ['En espera', 'sign'], offered: ['Oferta enviada', 'brand'],
+  waiting: ['En espera', 'sign'], offered: ['Oferta enviada', 'brand'], booked: ['Plaza reservada', 'ok'],
   notified: ['Esperando respuesta', 'brand'], accepted: ['Aceptada', 'ok'], too_late: ['Llegó tarde', 'mute'], declined: ['Rechazada', 'mute'], expired: ['Caducada', 'mute'],
 }
 export const Badge = ({ s }: { s: string }) => {
   const [label, tone] = STATUS[s] ?? [s, 'mute']
-  return <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${TONE[tone]}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{label}</span>
+  return <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${TONE[tone]}`}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{label}</span>
 }
 
 /* ---------- Superficies ---------- */
 export const Card = ({ title, hint, action, children, className = '' }: { title?: string; hint?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) => (
-  <section className={`rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_4px_12px_-6px_rgba(28,25,23,0.08)] ${className}`}>
+  <section className={`surface rounded-2xl border border-line bg-white p-4 sm:p-5 ${className}`}>
     {(title || action) && <div className="mb-4 flex items-start justify-between gap-3 [&>button]:-my-1.5">
       <div className="min-w-0">{title && <h2 className="font-road text-[17px] leading-tight font-bold tracking-[-0.01em]">{title}</h2>}{hint && <p className="mt-1 text-[13px] text-muted first-letter:uppercase">{hint}</p>}</div>{action}</div>}
     {children}
@@ -92,7 +105,7 @@ export const Card = ({ title, hint, action, children, className = '' }: { title?
 )
 /** Fila de lista: misma separación y altura en todas las pantallas. */
 export const Row = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
-  <div className={`flex min-h-14 items-center gap-4 border-b border-line py-3 last:border-0 ${className}`}>{children}</div>
+  <div className={`flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line py-3 last:border-0 ${className}`}>{children}</div>
 )
 
 type BtnKind = 'primary' | 'ghost' | 'danger' | 'quiet'
@@ -102,7 +115,7 @@ const KIND: Record<BtnKind, string> = {
   danger: 'border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50',
   quiet: 'text-muted hover:bg-stone-100 hover:text-ink',
 }
-const SIZE = { sm: 'min-h-9 px-3 text-[13px]', md: 'min-h-10 px-4 text-sm', lg: 'min-h-12 px-5 text-[15px]' }
+const SIZE = { sm: 'min-h-11 px-3 text-[13px]', md: 'min-h-11 px-4 text-sm', lg: 'min-h-12 px-5 text-[15px]' }
 export const Btn = ({ kind = 'primary', size = 'md', icon, children, ...p }: { kind?: BtnKind; size?: keyof typeof SIZE; icon?: IconName } & React.ButtonHTMLAttributes<HTMLButtonElement>) => (
   <button {...p} className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 ${KIND[kind]} ${SIZE[size]} ${p.className ?? ''}`}>
     {icon && <Icon n={icon} className="size-[18px] shrink-0" />}{children}
@@ -144,43 +157,31 @@ export function TabBar<K extends string>({ tabs, value, onChange }: { tabs: [K, 
     </nav>)
 }
 /** Cabecera de la app móvil. */
-export const AppHeader = ({ title, sub, children, badge }: { title: ReactNode; sub: ReactNode; children?: ReactNode; badge?: ReactNode }) => (
-  <header className="asphalt rounded-b-[28px] px-5 pt-7 pb-6 text-white">
+export const AppHeader = ({ title, sub, badge }: { title: ReactNode; sub: ReactNode; badge?: ReactNode }) => (
+  <header className="asphalt px-5 pt-4 pb-4 text-white">
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0"><div className="flex items-center gap-1.5 text-[13px] text-stone-400"><Logo className="size-4 text-white" />{sub}</div>
-        <h1 className="mt-1.5 font-road text-[26px] leading-tight font-extrabold tracking-[-0.02em]">{title}</h1></div>{badge}
+        <h1 className="mt-1.5 font-road text-[25px] leading-tight font-extrabold tracking-[-0.02em]">{title}</h1></div>{badge}
     </div>
-    {children}
   </header>
 )
 
 /** Marco de móvil para Profesor y Alumno (diseñados mobile-first). */
 export const Phone = ({ children }: { children: ReactNode }) => (
-  <div className="mx-auto flex h-[min(780px,calc(100vh-96px))] w-[390px] flex-col overflow-hidden rounded-[2.75rem] border-[10px] border-ink bg-paper shadow-[0_30px_60px_-20px_rgba(28,25,23,0.45),0_0_0_1px_rgba(28,25,23,0.1)]">{children}</div>
+  <div className="demo-phone mx-auto flex w-full max-w-[410px] flex-col overflow-hidden rounded-[1.4rem] border border-line bg-paper">{children}</div>
 )
 
 export const CONCEPT: Record<string, string> = { enrollment: 'Matrícula', pack: 'Bono de prácticas', single_lesson: 'Práctica suelta', exam_fee: 'Tasa de examen', theory_access: 'Acceso a teoría', late_cancellation_fee: 'Cancelación tardía', other: 'Otros' }
 
 /* ---------- Piezas del mundo de la carretera ---------- */
-/** Coche de autoescuela visto desde arriba. */
-export const Car = ({ className = 'h-6 w-12' }: { className?: string }) => (
-  <svg viewBox="0 0 48 24" className={className} aria-hidden="true">
-    <rect x="3" y="2" width="42" height="20" rx="7" fill="var(--color-brand)" />
-    <rect x="27" y="4.5" width="9" height="15" rx="2.5" fill="#1c1917" opacity=".85" />
-    <rect x="9" y="5" width="6" height="14" rx="2" fill="#1c1917" opacity=".55" />
-    <rect x="17" y="8.5" width="8" height="7" rx="1.5" fill="#fff" />
-    <path d="M19.6 10v3.6h2.6" stroke="var(--color-sign)" strokeWidth="1.4" fill="none" strokeLinecap="round" />
-    <rect x="44" y="5" width="2" height="4" rx="1" fill="#fde68a" /><rect x="44" y="15" width="2" height="4" rx="1" fill="#fde68a" />
-  </svg>
-)
 /** Placa de aprendizaje: «L» blanca sobre azul. Marca a quien está aprendiendo. */
 export const PlateL = ({ className = 'size-9 text-sm' }: { className?: string }) => (
   <span className={`grid shrink-0 place-items-center rounded-md bg-sign font-road leading-none font-extrabold text-white ring-2 ring-white ring-inset outline outline-1 outline-sign ${className}`} aria-hidden="true"><span className="translate-y-[0.06em]">L</span></span>
 )
 /** Panel informativo de carretera: azul con filete blanco interior. */
 export const Sign = ({ children, className = '', label }: { children: ReactNode; className?: string; label?: string }) => (
-  <section aria-label={label} className={`rounded-2xl bg-sign p-1.5 text-white shadow-[0_10px_24px_-12px_rgba(29,79,145,0.7)] ${className}`}>
-    <div className="rounded-[11px] border-2 border-white/90 px-4 py-3.5">{children}</div>
+  <section aria-label={label} className={`rounded-2xl bg-sign p-1.5 text-white ${className}`}>
+    <div className="rounded-[11px] border border-white/40 px-4 py-3.5">{children}</div>
   </section>
 )
 /** Marca de Clutch: los tres pedales; el embrague, a la izquierda, en naranja. */

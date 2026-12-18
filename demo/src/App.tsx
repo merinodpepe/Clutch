@@ -1,52 +1,172 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PGlite } from '@electric-sql/pglite'
 import { ACTORS, type ActorKey } from './data/actors'
 import { makeApi } from './data/api'
 import { bootDemo } from './data/sources'
-import { C, Icon, Logo, Phone, type Msg } from './ui/kit'
+import { Btn, C, Icon, Logo, Phone, type Msg } from './ui/kit'
 import { SecretariaApp } from './ui/Secretaria'
 import { ProfesorApp } from './ui/Profesor'
 import { AlumnoApp } from './ui/Alumno'
+import { confirmedStep, Guide, guideActor, type GuideStep, type Tour } from './ui/Guide'
+import './shell.css'
+
+const roles = { sara: 'Secretaría', pablo: 'Profesor', ana: 'Alumna con bono', carla: 'Alumna' }
+const nextStep: Partial<Record<GuideStep, GuideStep>> = { start: 'book', balance: 'cancel', assigned: 'check', check: 'done' }
 
 export function App() {
-  const [db, setDb] = useState<PGlite>(); const [tick, setTick] = useState(0); const [who, setWho] = useState<ActorKey>('sara')
-  const [inbox, setInbox] = useState<Msg[]>([]); const [t, setT] = useState<{ t: string; bad?: boolean; n: number }>()
-  const start = async () => { setDb(undefined); setInbox([]); setDb(await bootDemo()) }
-  useEffect(() => { start() }, [])
+  const [db, setDb] = useState<PGlite>()
+  const [tick, setTick] = useState(0)
+  const [generation, setGeneration] = useState(0)
+  const [bootError, setBootError] = useState(false)
+  const [who, setWho] = useState<ActorKey>('sara')
+  const [inbox, setInbox] = useState<Msg[]>([])
+  const [notice, setNotice] = useState<{ text: string; error: boolean }>()
+  const [tour, setTour] = useState<Tour>({ step: 'start' })
+  const [guiding, setGuiding] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const activeDb = useRef<PGlite | undefined>(undefined)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const guideButton = useRef<HTMLButtonElement>(null)
+  const alive = useRef(0)
+
   const api = useMemo(() => db && makeApi(db), [db])
-  useEffect(() => { if (t) { const h = setTimeout(() => setT(undefined), 4000); return () => clearTimeout(h) } }, [t])
+  const toast = (text: string, error = false) => setNotice({ text, error })
+  const restart = () => {
+    dialog.current?.close()
+    alive.current++
+    setChecking(false)
+    activeDb.current = undefined
+    setDb(undefined)
+    setBootError(false)
+    setWho('sara')
+    setInbox([])
+    setNotice(undefined)
+    setTour({ step: 'start' })
+    setGuiding(false)
+    setGeneration((n) => n + 1)
+  }
+  useEffect(() => {
+    let current = true
+    let opened: PGlite | undefined
+    // Espera al montaje definitivo también en el modo estricto de desarrollo.
+    void Promise.resolve().then(async () => {
+      if (!current) return
+      try {
+        opened = await bootDemo()
+        if (current) { activeDb.current = opened; setDb(opened) }
+        else await opened.close()
+      } catch (error) {
+        if (current) { console.error(error); setBootError(true) }
+      }
+    })
+    return () => { current = false; if (opened) void opened.close().catch(console.error) }
+  }, [generation])
+  useEffect(() => { setNotice(undefined) }, [who])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(undefined), notice.error ? 8000 : 4000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    if (!api || !guiding) return
+    let current = true
+    void confirmedStep(api, tour).then((next) => {
+      if (current && next !== tour) {
+        setTour(next)
+        setWho(guideActor(next.step))
+      }
+    }).catch((error) => {
+      if (current) { console.error(error); toast('No se pudo comprobar el paso. Puedes reintentar o salir del recorrido.', true) }
+    })
+    return () => { current = false }
+  }, [api, guiding, tick, tour])
+
   if (!api) return (
-    <div className="grid h-screen place-items-center bg-paper">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <span className="grid size-14 place-items-center rounded-2xl bg-ink text-white"><Logo className="size-8 animate-pulse" /></span>
-        <div><div className="font-road text-xl font-bold">Clutch</div><p className="mt-1 text-sm text-muted" role="status">Preparando la autoescuela de prueba…</p></div>
+    <main className="grid min-h-dvh place-items-center bg-paper p-6 text-center">
+      <div className="grid justify-items-center gap-4">
+        <Logo className="size-12" />
+        <h1 className="font-road text-3xl font-extrabold">Clutch</h1>
+        <p role={bootError ? 'alert' : 'status'}>{bootError ? 'La autoescuela de prueba no pudo arrancar.' : 'Preparando los datos ficticios…'}</p>
+        {bootError && <Btn onClick={restart}>Reintentar</Btn>}
       </div>
-    </div>)
+    </main>)
+
   const actor = ACTORS[who]
-  const ctx = { api, tick, bump: () => setTick((x) => x + 1), actor, inbox, send: (m: Omit<Msg, 'id'>) => setInbox((i) => [...i, { ...m, id: i.length }]), toast: (x: string, bad?: boolean) => setT({ t: x, bad, n: Date.now() }) }
+  const exitGuide = () => {
+    alive.current++
+    setChecking(false)
+    setGuiding(false)
+    requestAnimationFrame(() => guideButton.current?.focus())
+  }
+  const advance = async () => {
+    if (checking) return
+    const next = nextStep[tour.step]
+    if (!next) {
+      exitGuide()
+      setTour({ step: 'start' })
+      return
+    }
+    if (tour.step === 'start') {
+      const attempt = ++alive.current
+      setChecking(true)
+      try {
+        const target = await api.demoSlot(ACTORS.ana, ACTORS.ana.studentId)
+        if (attempt !== alive.current) return
+        if (!target) { toast('La hora del recorrido ya no está disponible. Reinicia la demo para recuperarla.', true); return }
+        setTour({ step: next, target })
+      } catch (error) {
+        if (attempt === alive.current) { console.error(error); toast('No se pudo consultar la agenda. Vuelve a intentarlo.', true) }
+        return
+      } finally {
+        if (attempt === alive.current) setChecking(false)
+      }
+    } else setTour({ ...tour, step: next })
+    setWho(guideActor(next))
+  }
+  const ctx = {
+    api, tick, actor, inbox,
+    toast: (text: string, error?: boolean) => { if (activeDb.current === db) toast(text, error) },
+    bump: () => { if (activeDb.current === db) setTick((x) => x + 1) },
+    send: (msg: Omit<Msg, 'id'>) => { if (activeDb.current === db) setInbox((list) => [...list, { ...msg, id: list.length }]) },
+  }
+  const stage = guiding && who === guideActor(tour.step) ? tour.step : undefined
   return (
     <C.Provider value={ctx}>
-      <div className="flex h-screen flex-col">
-        <div className="flex items-center gap-3 border-b border-white/10 bg-ink px-4 py-2.5 text-white">
-          <span className="flex w-52 shrink-0 items-center gap-2 pl-1.5"><Logo className="size-6 text-white" /><span className="font-road text-lg font-extrabold tracking-[-0.02em]">Clutch</span><span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-stone-300">DEMO</span></span>
-          <span id="ver-como" className="text-[13px] font-semibold text-stone-400">Ver como</span>
-          <div role="group" aria-labelledby="ver-como" className="flex gap-1 rounded-2xl bg-white/[0.07] p-1">
-            {(Object.keys(ACTORS) as ActorKey[]).map((k) => { const on = who === k; return (
-              <button key={k} aria-pressed={on} onClick={() => setWho(k)}
-                className={`flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-left whitespace-nowrap transition-[background-color,box-shadow,color] duration-150 ${on ? 'bg-white text-ink shadow-[0_1px_3px_rgba(0,0,0,0.3)]' : 'text-stone-300 hover:bg-white/10 hover:text-white'}`}>
-                <span className={`grid size-7 place-items-center rounded-full text-xs font-bold ${on ? 'bg-brand-dark text-white' : 'bg-white/10 text-stone-300'}`} aria-hidden="true">{ACTORS[k].name[0]}</span>
-                <span className="leading-tight"><span className="block text-[13px] font-semibold">{ACTORS[k].name}</span><span className={`block text-[11px] ${on ? 'text-muted' : 'text-stone-400'}`}>{ACTORS[k].sub}</span></span>
-              </button>) })}
+      <div className="demo-frame flex h-dvh flex-col" data-role={actor.role}>
+        <header className="demo-bar">
+          <div className="demo-brand"><Logo className="size-7" /><strong>Clutch</strong><span>Datos ficticios</span></div>
+          <nav aria-label="Ver como" className="demo-roles">
+            {(Object.keys(ACTORS) as ActorKey[]).map((key) => (
+              <button key={key} aria-pressed={who === key} onClick={() => setWho(key)}>
+                <strong>{ACTORS[key].name.split(' ')[0]}</strong><span>{roles[key]}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="demo-actions">
+            {!guiding && <button ref={guideButton} onClick={() => { setWho(guideActor(tour.step)); setGuiding(true) }}>{tour.step === 'start' ? 'Recorrido guiado' : 'Retomar recorrido'}</button>}
+            <button onClick={() => dialog.current?.showModal()}><Icon n="reset" className="size-4" />Reiniciar demo</button>
           </div>
-          <span className="ml-auto hidden text-xs text-stone-400 2xl:inline">Datos ficticios · *@demo.invalid</span>
-          <button onClick={start} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-stone-300 transition-colors duration-150 hover:bg-white/10 hover:text-white max-2xl:ml-auto"><Icon n="reset" className="size-4" />Reiniciar demo</button>
+        </header>
+        {guiding && <Guide tour={tour} advance={advance} exit={exitGuide} checking={checking} />}
+        <div key={`${who}:${stage ?? 'manual'}`} className="demo-workspace min-h-0 flex-1 overflow-auto">
+          {actor.role === 'secretaria' ? <SecretariaApp initialTab={stage === 'cancel' ? 'agenda' : stage === 'offer' ? 'espera' : 'panel'} highlightLessonId={guiding ? tour.replacementId ?? tour.lessonId : undefined} />
+            : <div className="demo-device"><Phone>{actor.role === 'profesor' ? <ProfesorApp highlightLessonId={guiding ? tour.replacementId : undefined} /> : <AlumnoApp initialTab={stage === 'book' ? 'reservar' : 'inicio'} guided={stage === 'book'} />}</Phone></div>}
         </div>
-        <div key={who} className="min-h-0 flex-1 overflow-auto bg-[#e4e6e3]">
-          {actor.role === 'secretaria' ? <div className="h-full bg-paper"><SecretariaApp /></div> : <div className="py-5"><Phone>{actor.role === 'profesor' ? <ProfesorApp /> : <AlumnoApp />}</Phone></div>}
-        </div>
-        <div aria-live="polite" role="status">
-          {t && <div key={t.n} className={`toast fixed bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-2xl py-3 pr-5 pl-3.5 text-sm font-medium text-white shadow-[0_12px_32px_-8px_rgba(28,25,23,0.5)] ${t.bad ? 'bg-red-700' : 'bg-ink'}`}>
-            <span className={`grid size-6 place-items-center rounded-full ${t.bad ? 'bg-white/20' : 'bg-brand'}`}><Icon n={t.bad ? 'x' : 'check'} className="size-3.5" /></span>{t.t}</div>}
+        <dialog ref={dialog} aria-labelledby="reset-title" className="demo-dialog">
+          <form method="dialog" className="grid gap-4">
+            <h2 id="reset-title" className="font-road text-2xl font-extrabold">Reiniciar la demo</h2>
+            <p className="text-sm text-muted">Se borrarán los cambios de esta sesión y volverás a Hoy con Sara.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Btn kind="ghost" autoFocus>Seguir en la demo</Btn>
+              <Btn kind="danger" type="button" onClick={restart}>Confirmar reinicio</Btn>
+            </div>
+          </form>
+        </dialog>
+        <div aria-live="polite" role="status" className="demo-notices">
+          {notice && <div className={`toast demo-notice ${notice.error ? 'bg-red-800' : 'bg-ink'}`}>
+            <Icon n={notice.error ? 'x' : 'check'} className="size-5 shrink-0" />{notice.text}
+            {notice.error && guiding && <button onClick={() => setTick((x) => x + 1)}>Comprobar paso</button>}
+          </div>}
         </div>
       </div>
     </C.Provider>)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { SlotPicker } from './Slots'
-import { AppHeader, Car, PlateL, Sign, Badge, Btn, Card, Empty, Icon, Loading, Row, STATUS, Stat, TabBar, Time, dayLbl, dayLong, eur, hour, relDay, useAct, useC, useData, CONCEPT } from './kit'
+import { AppHeader, PlateL, Sign, Badge, Btn, Card, Empty, Icon, Loading, Row, STATUS, Stat, TabBar, Time, dayLbl, dayLong, eur, hour, iso, relDay, useAct, useC, useData, CONCEPT, type Msg } from './kit'
 
 const SKILL: Record<string, string> = { vehicle_control: 'Control del vehículo', starting_stopping: 'Arranque y parada', gear_changes: 'Cambio de marchas', steering: 'Dirección', mirrors_signals: 'Retrovisores y señales', roundabouts: 'Rotondas', intersections_priority: 'Intersecciones', lane_changes_overtaking: 'Cambios de carril', merging: 'Incorporaciones', urban_driving: 'Conducción urbana', highway_driving: 'Autovía', parking_parallel: 'Aparcar en línea', parking_battery: 'Aparcar en batería', reversing: 'Marcha atrás', hill_start: 'Arranque en cuesta', pedestrians_crossings: 'Pasos de peatones', speed_adaptation: 'Adaptación de velocidad', traffic_signs: 'Señales', safe_distance: 'Distancia de seguridad', anticipation: 'Anticipación' }
 
@@ -15,6 +15,8 @@ const Road = ({ used, total }: { used: number; total: number }) => (
 export function Progress({ sid, title = 'Mi progreso', bono = true }: { sid: string; title?: string; bono?: boolean }) {
   const { api, actor } = useC()
   const pack = useData(() => api.myPack(actor, sid), [sid]); const prog = useData(() => api.myProgress(actor, sid), [sid]); const skills = useData(() => api.mySkills(actor, sid), [sid])
+  const completed = useData(() => api.completedLessons(actor, sid), [sid])
+  const feedback = useData(() => !bono && actor.role === 'alumno' ? api.myEvaluations(actor) : Promise.resolve([]))
   return (
     <Card title={title}>
       {!bono ? null : pack ? <div className="mb-5">
@@ -22,12 +24,14 @@ export function Progress({ sid, title = 'Mi progreso', bono = true }: { sid: str
           <span className="tnum font-road text-[44px] leading-none font-extrabold tracking-[-0.03em] text-brand-dark">{pack.lessons_remaining}</span><span className="text-sm font-medium">{pack.lessons_remaining === 1 ? 'clase te queda' : 'clases te quedan'} en el bono</span>
         </div>
         <Road used={pack.lessons_used} total={pack.lessons_total} />
-        <div className="mt-2 flex justify-between gap-3 text-xs text-muted"><span className="truncate">{pack.name}</span><span className="tnum shrink-0">{pack.lessons_used} de {pack.lessons_total} usadas</span></div>
+        <div className="mt-2 flex justify-between gap-3 text-xs text-muted"><span className="truncate">{pack.name}</span><span className="tnum shrink-0">{pack.lessons_used} de {pack.lessons_total} créditos usados</span></div>
       </div> : pack === null ? <p className="mb-5 text-sm text-muted">Sin bono de prácticas activo.</p> : null}
       <div className={`grid grid-cols-2 gap-3 ${bono ? 'border-t border-line pt-4' : ''}`}>
-        <Stat label="Reservadas" value={pack?.lessons_reserved ?? 0} />
+        <Stat label="Prácticas completadas" value={completed ?? '–'} />
         <Stat label="Nota media" value={prog?.avg_overall_score ? <>{Number(prog.avg_overall_score).toFixed(1).replace('.', ',')}<span className="text-base text-muted"> /5</span></> : '–'} />
       </div>
+      {prog && <p className="mt-2 text-xs text-muted">{prog.evaluations_count} {Number(prog.evaluations_count) === 1 ? 'evaluación' : 'evaluaciones'}</p>}
+      {feedback?.[0]?.comment_for_student && <blockquote className="mt-3 border-l-2 border-sign pl-3 text-sm text-muted">{feedback[0].comment_for_student}</blockquote>}
       {prog?.ready_for_exam_proposed && <p className="mt-4 flex items-center gap-2.5 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800"><Icon n="check" className="size-5 shrink-0" />Tu profesor propone que ya estás listo para el examen.</p>}
       {skills?.length ? <div className="mt-5 space-y-3 border-t border-line pt-4">
         <h3 className="text-[13px] font-semibold text-muted">Por maniobra</h3>
@@ -66,9 +70,13 @@ function Next({ sid, onBook }: { sid: string; onBook: () => void }) {
   return n ? (
     <Sign label="Próxima práctica">
       <div className="flex items-center gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-sign"><Icon n="arrow" className="size-7 -rotate-45" /></span>
-        <div className="min-w-0 flex-1 leading-tight"><div className="text-[13px] font-medium text-white/80">Próxima práctica</div><div className="mt-0.5 font-road text-lg font-bold first-letter:uppercase">{relDay(n.starts_at)}</div><div className="truncate text-[13px] text-white/85">con {n.instructor}</div></div>
-        <Time at={n.starts_at} className="text-[38px] leading-none" />
+        <div className="min-w-0 flex-1 leading-tight">
+          <h2 className="text-[13px] font-semibold text-white/90">Próxima práctica</h2>
+          <div className="mt-1 font-road text-lg font-bold first-letter:uppercase">{relDay(n.starts_at)}</div>
+          <div className="text-[13px] text-white/90">con {n.instructor}</div>
+          {n.pickup_location && <div className="mt-1 text-[12px] text-white/90">{n.pickup_location}</div>}
+        </div>
+        <Time at={n.starts_at} className="shrink-0 text-[clamp(2rem,10vw,3rem)] leading-none" />
       </div>
     </Sign>
   ) : (
@@ -80,27 +88,22 @@ function Next({ sid, onBook }: { sid: string; onBook: () => void }) {
     </Sign>)
 }
 
-/** El bono como un tramo de carretera: el coche avanza una posición por clase hecha. */
+/** La escala del bono cuenta créditos consumidos, incluidos los que determine una ausencia. */
 function BonoRoad({ sid }: { sid: string }) {
   const { api, actor } = useC()
   const pack = useData(() => api.myPack(actor, sid), [sid])
   if (!pack) return null
-  const p = Math.min(100, (100 * pack.lessons_used) / pack.lessons_total)
-  return (
-    <div className="mt-6" role="img" aria-label={`Te quedan ${pack.lessons_remaining} clases del bono: llevas ${pack.lessons_used} de ${pack.lessons_total}.`}>
-      <div className="flex items-end justify-between gap-3">
-        <div className="flex items-end gap-2.5"><span className="tnum font-road text-[76px] leading-[0.78] font-extrabold tracking-[-0.04em] text-brand">{pack.lessons_remaining}</span>
-          <span className="pb-0.5 font-road text-[17px] leading-[1.1] font-bold">{pack.lessons_remaining === 1 ? 'clase' : 'clases'}<br />te quedan</span></div>
-        <div className="pb-0.5 text-right text-xs leading-snug text-stone-400">{pack.name}<br /><span className="tnum text-stone-300">{pack.lessons_used} de {pack.lessons_total} hechas</span></div>
+  return <section aria-label="Bono de prácticas" className="rounded-2xl border border-line bg-white px-4 py-3.5">
+    <div className="mb-3 flex items-end justify-between gap-3">
+      <div>
+        <h2 className="text-[13px] font-semibold text-muted">Bono de prácticas</h2>
+        <p className="mt-1 flex items-baseline gap-2"><strong className="tnum font-road text-5xl leading-none font-extrabold text-brand-dark">{pack.lessons_remaining}</strong>
+          <span className="text-sm font-semibold">{Number(pack.lessons_remaining) === 1 ? 'crédito disponible' : 'créditos disponibles'}</span></p>
       </div>
-      <div className="relative mt-5 h-12 overflow-hidden rounded-sm border-y-2 border-white/70 bg-[#2b2826]">
-        <span className="drive-w absolute inset-y-0 left-0 bg-brand/20" style={{ width: `${p}%` }} />
-        <span className="lane-dash absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2" />
-        {Array.from({ length: pack.lessons_total - 1 }, (_, i) => <span key={i} className="absolute bottom-0 h-1.5 w-px bg-white/40" style={{ left: `${((i + 1) * 100) / pack.lessons_total}%` }} />)}
-        <span className="drive absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `clamp(26px, ${p}%, calc(100% - 26px))` }}><Car /></span>
-      </div>
-      <div className="mt-2 flex justify-between text-[11px] font-medium text-stone-400"><span>Primera clase</span><span>Clase {pack.lessons_total}</span></div>
-    </div>)
+      <span className="tnum text-right text-xs text-muted">{pack.lessons_used} de {pack.lessons_total}<br /> créditos usados</span>
+    </div>
+    <Road used={pack.lessons_used} total={pack.lessons_total} />
+  </section>
 }
 
 export function Clases({ sid }: { sid: string }) {
@@ -133,49 +136,80 @@ export function Clases({ sid }: { sid: string }) {
   </>)
 }
 
-export function Espera({ sid }: { sid: string }) {
-  const { api, actor, inbox, bump, toast } = useC()
-  const act = useAct()
-  const entry = useData(() => api.myWaitEntry(actor, sid), [sid]); const offers = useData(() => api.myOffers(actor), [sid])
-  const mine = inbox.filter((m) => m.to === sid && m.token)
-  const e = entry?.[0]
-  const accept = async (token: string) => {
-    try { const r = await api.accept(actor, token); toast(r.result === 'booked' ? '¡Hueco reservado! Ya lo tienes en Clases.' : ({ too_late: 'Llegas tarde: otra persona ya ha ocupado el hueco.', expired: 'La oferta ha caducado.', unavailable: 'El hueco ya no está disponible.', invalid: 'Enlace no válido o ya usado.' } as Record<string, string>)[r.result] ?? r.result, r.result !== 'booked'); bump() } catch (er: any) { toast(er.message, true) }
-  }
-  const off = offers?.[0]
-  return (
-    <Card title="Lista de espera" action={e && !['booked', 'cancelled', 'expired'].includes(e.status) ? <Badge s={e.status} /> : undefined}>
-      {!entry ? <Loading rows={1} /> : !e || ['booked', 'cancelled', 'expired'].includes(e.status)
-        ? <Empty icon="queue" t="¿Ningún hueco te encaja? Apúntate y te avisamos en cuanto se libere uno."><Btn icon="plus" onClick={() => act(() => api.joinWaitlist(actor, sid, [2, 4], '16:00', '20:00'), 'Te has apuntado a la lista de espera')}>Apuntarme · mar y jue por la tarde</Btn></Empty>
-        : !mine.length && <p className="text-sm text-muted">Te avisaremos si se libera un hueco el <b className="font-semibold text-ink">martes o jueves de 16:00 a 20:00</b>.</p>}
-      {(off?.recipient_status === 'accepted' ? [] : mine).map((m) => <div key={m.id} className="reveal mt-4">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted"><Icon n="chat" className="size-4" />Mensaje de la autoescuela · WhatsApp simulado</div>
-        <div className="rounded-2xl rounded-tl-md bg-[#e7f6e1] p-3.5 text-[15px] leading-snug text-[#173b12]">{m.text}</div>
-        <Btn size="lg" icon="check" className="mt-3 w-full" onClick={() => accept(m.token!)}>Aceptar el hueco</Btn>
-      </div>)}
-      {off ? <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-xs text-muted"><span>Ofertas recibidas: {offers!.length}</span><span>Última: {STATUS[off.recipient_status]?.[0] ?? off.recipient_status}</span></div> : null}
-    </Card>
-  )
+function pendingMessage(inbox: Msg[], sid: string, offers?: Record<string, any>[]) {
+  return [...inbox].reverse().find((message) => message.to === sid && message.token &&
+    offers?.some((offer) => offer.instructor_id === message.instructorId && iso(offer.starts_at) === message.startsAt &&
+      offer.recipient_status === 'notified' && offer.offer_status === 'open' && new Date(offer.expires_at) > new Date()))
 }
 
-export function AlumnoApp() {
-  const { api, actor, inbox } = useC(); const sid = (actor as any).studentId as string
-  const [tab, setTab] = useState<'inicio' | 'reservar' | 'clases' | 'pagos'>('inicio')
+const ACCEPT_RESULTS: Record<string, string> = {
+  too_late: 'Otra persona ya ha ocupado el hueco.', expired: 'La oferta ha caducado.',
+  unavailable: 'El hueco ya no está disponible.', invalid: 'El aviso ya se utilizó o dejó de ser válido.',
+}
+
+export function Espera({ sid, offers, message, hasBooking }: { sid: string; offers?: Record<string, any>[]; message?: Msg; hasBooking?: boolean }) {
+  const { api, actor, bump } = useC()
+  const act = useAct()
+  const entry = useData(() => api.myWaitEntry(actor, sid), [sid])
+  const e = entry?.[0]
+  const last = offers?.[0]
+  const accepted = last?.recipient_status === 'accepted'
+  const waiting = e?.status === 'waiting' || e?.status === 'offered'
+  const accept = (token: string) => act(async () => {
+    const result = await api.accept(actor, token)
+    if (result.result !== 'booked') {
+      bump()
+      throw new Error(ACCEPT_RESULTS[result.result] ?? 'No se pudo reservar el hueco.')
+    }
+  }, 'Hueco reservado. Ya puedes ver tu próxima práctica.')
+
+  return <Card title={message ? 'Te ofrecen una práctica' : 'Lista de espera'}
+    className={message ? 'office-recovery' : ''}
+    action={accepted ? <Badge s="accepted" /> : waiting && !message ? <Badge s={e.status} /> : undefined}>
+    {message ? <div className="reveal">
+      <p className="flex items-center gap-2 text-xs font-semibold text-muted"><Icon n="chat" className="size-4" />Aviso interno simulado</p>
+      <p className="my-3 rounded-xl bg-sign-wash p-3 text-sm leading-relaxed text-ink">{message.text}</p>
+      {last?.expires_at && <p className="mb-2 text-xs text-muted">Disponible hasta las {hour(last.expires_at)}.</p>}
+      <Btn size="lg" icon="check" className="w-full" onClick={() => accept(message.token!)}>Aceptar el hueco</Btn>
+    </div> : !entry || !offers ? <Loading rows={1} />
+      : accepted ? <p className="text-sm text-muted">Tu plaza está confirmada. La encontrarás en Clases.</p>
+      : waiting ? <p className="text-sm text-muted">Estás en espera. Si aparece una hora que encaje con tus preferencias, recibirás aquí el aviso de la autoescuela.</p>
+      : hasBooking ? <p className="text-sm text-muted">Ya tienes una práctica programada.</p>
+      : <Empty icon="queue" t="Si prefieres el martes o el jueves por la tarde, apúntate para recibir un aviso.">
+          <Btn icon="plus" onClick={() => act(() => api.joinWaitlist(actor, sid, [2, 4], '16:00', '20:00'), 'Te has apuntado a la lista de espera')}>Apuntarme a la lista</Btn>
+        </Empty>}
+    {last && !message && !accepted && <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Último aviso · {STATUS[last.recipient_status]?.[0] ?? last.recipient_status}</p>}
+  </Card>
+}
+
+type StudentTab = 'inicio' | 'reservar' | 'clases' | 'pagos'
+
+export function AlumnoApp({ initialTab = 'inicio', guided = false }: { initialTab?: StudentTab; guided?: boolean }) {
+  const { api, actor, inbox } = useC()
+  const sid = actor.role === 'alumno' ? actor.studentId : ''
+  const [tab, setTab] = useState<StudentTab>(initialTab)
   const me = useData(() => api.me(actor))
-  // Una oferta de hueco caduca pronto: si hay mensaje sin responder, va lo primero.
-  const offer = inbox.some((m) => m.to === sid && m.token)
-  return (<>
-    <main className="flex-1 overflow-y-auto overscroll-contain">
-      <AppHeader sub="Autoescuela Demo" title={<>Hola, {me?.first_name ?? actor.name.split(' ')[0]}</>} badge={<PlateL />}>{tab === 'inicio' && <BonoRoad sid={sid} />}</AppHeader>
+  const offers = useData(() => api.myOffers(actor), [sid])
+  const lessons = useData(() => api.myLessons(actor, sid), [sid])
+  const offer = pendingMessage(inbox, sid, offers)
+  const hasBooking = lessons?.some((l) => l.status === 'scheduled' && new Date(l.starts_at) > new Date())
+  const wait = <Espera sid={sid} offers={offers} message={offer} hasBooking={hasBooking} />
+  return <>
+    <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <AppHeader sub="Alumna · Autoescuela Demo" title={me?.first_name ?? actor.name.split(' ')[0]} badge={<PlateL />} />
       <div className="space-y-3 p-3">
-      {tab === 'inicio' && (offer
-        ? <><Espera sid={sid} /><Next sid={sid} onBook={() => setTab('reservar')} /><Progress sid={sid} bono={false} /></>
-        : <><Next sid={sid} onBook={() => setTab('reservar')} /><Progress sid={sid} bono={false} /><Espera sid={sid} /></>)}
-      {tab === 'reservar' && <><SlotPicker studentId={sid} /><Espera sid={sid} /></>}
-      {tab === 'clases' && <Clases sid={sid} />}
-      {tab === 'pagos' && <Pagos sid={sid} />}
+        {tab === 'inicio' && <>
+          {offer && wait}
+          <Next sid={sid} onBook={() => setTab('reservar')} />
+          <BonoRoad sid={sid} />
+          <Progress sid={sid} bono={false} />
+          {!offer && wait}
+        </>}
+        {tab === 'reservar' && <><SlotPicker studentId={sid} guided={guided} />{wait}</>}
+        {tab === 'clases' && <Clases sid={sid} />}
+        {tab === 'pagos' && <Pagos sid={sid} />}
       </div>
     </main>
     <TabBar value={tab} onChange={setTab} tabs={[['inicio', 'Inicio', 'home'], ['reservar', 'Reservar', 'calendar'], ['clases', 'Clases', 'clock'], ['pagos', 'Pagos', 'wallet']]} />
-  </>)
+  </>
 }

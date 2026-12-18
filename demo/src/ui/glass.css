@@ -1,0 +1,132 @@
+/* El cristal cambia el plano de lectura de Hoy. Su eje horario y sus datos son los mismos. */
+.office-frame[data-office-view='glass'] {
+  --glass-night: #102731;
+  --glass-focus: #ffd28e;
+  background-color: var(--glass-night);
+  background-image:
+    linear-gradient(114deg, transparent 63%, #79b4ab28 80%, #a8c9b443 80.4%, transparent 92%),
+    radial-gradient(ellipse at 86% 54%, #3c716d 0%, transparent 65%),
+    linear-gradient(130deg, #10232d, #183d45 84%);
+  color: #f3fcfa;
+}
+
+.office-frame[data-office-view='glass'] .office-nav {
+  background: #dcefeb1e;
+  border-color: #e6fff950;
+}
+
+.office-frame[data-office-view='glass'] .office-nav button:hover {
+  background: #deffff24;
+}
+
+.office-frame[data-office-view='glass'] .office-nav button[aria-current='page'] {
+  background: #e1f3eb;
+  color: #122e31;
+  box-shadow: inset 0 -3px #4e9087;
+}
+
+.office-frame[data-office-view='glass'] .office-nav .text-muted,
+.office-frame[data-office-view='glass'] .office-panel-heading .text-muted {
+  color: #cadfdc;
+}
+
+.office-frame[data-office-view='glass'] .office-glass-toggle {
+  background: #172f39;
+  color: #f2fffc;
+  border-color: #b5d6d3;
+  box-shadow: inset 0 -3px #73b5ac;
+}
+
+.office-frame[data-office-view='glass'] .office-nav :focus-visible,
+.office-frame[data-office-view='glass'] .office-panel-heading :focus-visible,
+.office-frame[data-office-view='glass'] .day-road-board :focus-visible {
+  outline-color: var(--glass-focus);
+}
+
+.office-frame[data-office-view='glass'] .day-road {
+  border-color: #b1d5d1;
+  background: #ebf5f2;
+  color: #162321;
+  box-shadow: 0 16px 34px #06141c75;
+}
+
+.office-frame[data-office-view='glass'] .day-road-board {
+  background-color: #1d414b;
+  background-image:
+    linear-gradient(166deg, #c0efeb25, transparent 56%),
+    linear-gradient(108deg, #102e3d 15%, #315961 84%);
+  background-size: 100% 100%;
+  border-bottom: 1px solid #a3c6c5;
+  box-shadow: inset 0 2px #c8f3ec38;
+}
+
+.office-frame[data-office-view='glass'] .day-road-selector button[aria-pressed='false'] {
+  background: #142f3abd;
+  border-color: #84aaa9;
+}
+
+.office-frame[data-office-view='glass'] .day-road-selector button[aria-pressed='false']:hover {
+  background: #365b65;
+}
+
+.office-frame[data-office-view='glass'] .day-road-selector button[aria-pressed='true'] {
+  background: #e1f3eb;
+  color: #122e31;
+  border-color: #e1f3eb;
+  box-shadow: inset 0 -3px #77aaa1;
+}
+
+.office-frame[data-office-view='glass'] .day-road-tracks {
+  border-bottom: 1px solid #b3d6cf59;
+  background: linear-gradient(0deg, #0d2530b3 0%, #0d253000 87%);
+}
+
+/* El rail de avisos queda por delante del plano de ocupación. El fallback es opaco. */
+.office-frame[data-office-view='glass'] .office-recovery {
+  background: #e7f2ef;
+  color: #162321;
+  border-color: #c6e7dc;
+  border-top: 4px solid #d5f0e7;
+  box-shadow: inset 0 1px #fff, 0 16px 34px #06141c75;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .office-frame[data-office-view='glass'] .office-recovery {
+    background: #e7f2efe8;
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
+.office-frame[data-office-view='glass'] .office-coverage {
+  outline: 1px solid #86bca9;
+}
+
+/* El brillo de entrada solo acentúa la confirmación de una plaza, sobre color estable. */
+@media (prefers-reduced-motion: no-preference) {
+  .office-frame[data-office-view='glass'] .office-coverage {
+    animation: glass-covered 240ms ease-out both;
+  }
+
+  @keyframes glass-covered {
+    from { box-shadow: inset 0 0 0 11px #d2eadd; }
+    to { box-shadow: inset 0 0 0 0 #d2eadd; }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .office-frame[data-office-view='glass'] {
+    background: var(--glass-night);
+  }
+
+  .office-frame[data-office-view='glass'] .office-nav,
+  .office-frame[data-office-view='glass'] .day-road-board {
+    background: #1d414b;
+  }
+
+  .office-frame[data-office-view='glass'] .office-recovery {
+    background: #e7f2ef;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
